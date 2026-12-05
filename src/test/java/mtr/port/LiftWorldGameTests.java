@@ -18,14 +18,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
-@GameTestHolder("mtr")
-@PrefixGameTestTemplate(false)
-public final class LiftWorldGameTests {
-    @GameTest(template = "empty15x25x15")
+public final class LiftWorldGameTests implements FabricGameTest {
+    @GameTest(template = "mtr:empty15x25x15")
     public static void parkedCabSupportsVanillaWalkingJumpingAndExplicitStuckStateRepair(GameTestHelper helper) throws Exception {
         var level = helper.getLevel();
         var data = LiftWorldData.get(level);
@@ -35,7 +32,7 @@ public final class LiftWorldGameTests {
         var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
                 new com.mojang.authlib.GameProfile(new java.util.UUID(0, 45), "LiftParkedPhysicsTest"),
                 net.minecraft.server.level.ClientInformation.createDefault());
-        player.connection = FakePlayerFactory.getMinecraft(level).connection;
+        player.connection = FakePlayer.get(level).connection;
         level.addNewPlayer(player);
         try {
             var noBlocksAround = net.minecraft.server.network.ServerGamePacketListenerImpl.class
@@ -144,7 +141,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15")
+    @GameTest(template = "mtr:empty15x25x15")
     public static void restoresAuthoritativeMovementAfterRepeatedWalkAndShiftExits(GameTestHelper helper) {
         var level = helper.getLevel();
         var data = LiftWorldData.get(level);
@@ -157,7 +154,7 @@ public final class LiftWorldGameTests {
         var client = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
                 new com.mojang.authlib.GameProfile(new java.util.UUID(0, 44), "LiftClientStateTest"),
                 net.minecraft.server.level.ClientInformation.createDefault());
-        player.connection = FakePlayerFactory.getMinecraft(level).connection;
+        player.connection = FakePlayer.get(level).connection;
         client.connection = player.connection;
         level.addNewPlayer(player);
         try {
@@ -222,7 +219,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15")
+    @GameTest(template = "mtr:empty15x25x15")
     public static void craftsEveryRegisteredItemWithResolvedSurvivalIngredients(GameTestHelper helper) {
         var level = helper.getLevel();
         var recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
@@ -236,7 +233,7 @@ public final class LiftWorldGameTests {
             var recipe = holder.value();
             var stacks = new java.util.ArrayList<ItemStack>();
             for (var ingredient : recipe.getIngredients()) {
-                helper.assertTrue(ingredient.isEmpty() || !ingredient.hasNoItems(),
+                helper.assertTrue(ingredient.isEmpty() || ingredient.getItems().length != 0,
                         "Unresolved ingredient/tag in " + holder.id());
                 stacks.add(ingredient.isEmpty() ? ItemStack.EMPTY : ingredient.getItems()[0].copyWithCount(1));
             }
@@ -261,16 +258,16 @@ public final class LiftWorldGameTests {
                 }
             }
         } while (changed);
-        for (var entry : LiftRegistries.ITEMS.getEntries()) {
-            helper.assertTrue(obtainable.contains(entry.get()), "No survival crafting path for " + entry.getId());
+        for (var entry : LiftRegistries.ITEMS) {
+            helper.assertTrue(obtainable.contains(entry), "No survival crafting path for " + BuiltInRegistries.ITEM.getKey(entry));
         }
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void placesBothDoorWidthsAtomicallyAndBreaksTheirWholeAssembly(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var player = FakePlayerFactory.getMinecraft(level);
+        var player = FakePlayer.get(level);
         player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
         player.setYRot(180);
         int index = 0;
@@ -306,7 +303,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void operatesActualLandingDoorsAndPreservesTheCabOnSave(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LiftWorldData data = LiftWorldData.get(level);
@@ -359,7 +356,7 @@ public final class LiftWorldGameTests {
         level.setBlock(station, LiftRegistries.BUTTONS.get().defaultBlockState(), Block.UPDATE_ALL);
         ((LiftBlockData) level.getBlockEntity(station)).registerFloor(top, true);
         var messages = new java.util.ArrayList<net.minecraft.network.chat.Component>();
-        var player = new net.neoforged.neoforge.common.util.FakePlayer(level,
+        var player = new FakePlayer(level,
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "LiftCallTest")) {
             @Override public void displayClientMessage(net.minecraft.network.chat.Component message, boolean actionBar) {
                 messages.add(message);
@@ -395,7 +392,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void brushStopsTheWholeElevatorBetweenFloorsAndRestoresService(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LiftWorldData data = LiftWorldData.get(level);
@@ -420,7 +417,7 @@ public final class LiftWorldGameTests {
         helper.assertTrue(ticks < 250 && cab.motion.position() < top.getY(), "Cab was not moving between floors");
         var route = cab.motion.stops();
         double stoppedY = cab.motion.position();
-        var player = FakePlayerFactory.getMinecraft(level);
+        var player = FakePlayer.get(level);
         player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
         player.setPos(Vec3.atCenterOf(lowerDoor));
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(LiftRegistries.BRUSH.get()));
@@ -469,7 +466,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void choosesTheShortestServiceRouteAcrossLinkedLifts(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LiftWorldData data = LiftWorldData.get(level);
@@ -504,7 +501,7 @@ public final class LiftWorldGameTests {
         }
     }
 
-        @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+        @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
         public static void boardsRidersRejectsForeignCommandsAndRestoresAbilitiesOnDismount(GameTestHelper helper) {
             var level = helper.getLevel();
             var data = LiftWorldData.get(level);
@@ -514,7 +511,7 @@ public final class LiftWorldGameTests {
             var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
                     new com.mojang.authlib.GameProfile(new java.util.UUID(0, 42), "LiftGameTest"),
                     net.minecraft.server.level.ClientInformation.createDefault());
-            player.connection = FakePlayerFactory.getMinecraft(level).connection;
+            player.connection = FakePlayer.get(level).connection;
             player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
             player.setNoGravity(false);
             player.noPhysics = false;
@@ -715,10 +712,10 @@ public final class LiftWorldGameTests {
             helper.succeed();
         }
 
-        @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+        @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
         public static void placesAllPanelsAndEscalatorsWithoutPartialAssemblies(GameTestHelper helper) {
             var level = helper.getLevel();
-            var player = FakePlayerFactory.getMinecraft(level);
+            var player = FakePlayer.get(level);
             player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
             player.setYRot(180);
             int index = 0;
@@ -826,10 +823,10 @@ public final class LiftWorldGameTests {
             helper.succeed();
         }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void linksEveryPanelSectionAndCallStationThroughActualRightClicks(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = FakePlayerFactory.getMinecraft(level);
+        var player = FakePlayer.get(level);
         player.setShiftKeyDown(false);
         player.setYRot(180);
         BlockPos floor = helper.absolutePos(new BlockPos(10, 2, 10));
@@ -871,7 +868,7 @@ public final class LiftWorldGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty15x25x15", timeoutTicks = 2000)
+    @GameTest(template = "mtr:empty15x25x15", timeoutTicks = 2000)
     public static void savesLoadsAndConvertsEveryLegacyLiftVariant(GameTestHelper helper) {
         var level = helper.getLevel();
         var data = LiftWorldData.get(level);
@@ -931,7 +928,7 @@ public final class LiftWorldGameTests {
 
     private static void testNaturalEscalatorAssembly(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = FakePlayerFactory.getMinecraft(level);
+        var player = FakePlayer.get(level);
         int[] heights = {0, 0, 1, 2, 2};
         var orientations = new EscalatorBlocks.Orientation[] {
                 EscalatorBlocks.Orientation.LANDING_BOTTOM, EscalatorBlocks.Orientation.TRANSITION_BOTTOM,
@@ -1056,7 +1053,7 @@ public final class LiftWorldGameTests {
 
     private static void testSmoothEscalatorTravel(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = FakePlayerFactory.getMinecraft(level);
+        var player = FakePlayer.get(level);
         player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
         BlockPos floor = helper.absolutePos(new BlockPos(1, 9, 1));
         for (int z = 0; z < 8; z++) level.setBlock(floor.south(z), Blocks.STONE.defaultBlockState(), 3);

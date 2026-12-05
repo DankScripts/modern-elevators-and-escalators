@@ -239,7 +239,7 @@ tasks.register('captureOriginalFeatures') {
     doLast {
         def bytecode = registrationBytecode.getText('UTF-8')
         def baseline = new JsonSlurper().parse(file('upstream/baseline.json'))
-        if (!bytecode.startsWith("// Original JAR SHA-256: ${baseline.sha256}\n")) {
+        if (bytecode.readLines().first() != "// Original JAR SHA-256: ${baseline.sha256}") {
             throw new GradleException('The registration bytecode does not identify the imported original JAR')
         }
         def registries = [
@@ -360,7 +360,7 @@ tasks.register('verifyPortEntrypoint') {
     doLast {
         if (!new File(layout.buildDirectory.dir('classes/java/main').get().asFile,
                 'mtr/port/ModernElevators.class').isFile()) {
-            throw new GradleException('The full port is unfinished: no NeoForge runtime entrypoint. Refusing to package a nonfunctional mod.')
+            throw new GradleException('The full port is unfinished: no Fabric runtime entrypoint. Refusing to package a nonfunctional mod.')
         }
     }
 }

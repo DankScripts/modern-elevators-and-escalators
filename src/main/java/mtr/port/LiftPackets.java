@@ -13,31 +13,30 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 public final class LiftPackets {
     public enum Action { CONFIGURE, FLOOR, REQUEST, WALK, VR, CLOSE, DOORS }
     public record State(CompoundTag data) implements CustomPacketPayload {
-        public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_state"));
+        public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_state_v8"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(
                 (buffer, value) -> buffer.writeNbt(value.data), buffer -> new State(readTag(buffer)));
         @Override public Type<State> type() { return TYPE; }
     }
     public record Editor(CompoundTag data) implements CustomPacketPayload {
-        public static final Type<Editor> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_editor"));
+        public static final Type<Editor> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_editor_v8"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Editor> CODEC = StreamCodec.of(
                 (buffer, value) -> buffer.writeNbt(value.data), buffer -> new Editor(readTag(buffer)));
         @Override public Type<Editor> type() { return TYPE; }
     }
     public record Command(Action action, CompoundTag data) implements CustomPacketPayload {
-        public static final Type<Command> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_command"));
+        public static final Type<Command> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_command_v8"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Command> CODEC = StreamCodec.of(
                 (buffer, value) -> { buffer.writeEnum(value.action); buffer.writeNbt(value.data); },
                 buffer -> new Command(buffer.readEnum(Action.class), readTag(buffer)));
@@ -46,8 +45,6 @@ public final class LiftPackets {
     private record Grant(ServerLevel level, BlockPos pos, Long cabId) {}
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<UUID, Grant> EDITORS = new HashMap<>();
-    private static Consumer<CompoundTag> stateHandler;
-    private static Consumer<CompoundTag> editorHandler;
 
     private LiftPackets() {}
 
@@ -57,32 +54,18 @@ public final class LiftPackets {
         return tag;
     }
 
-    public static void clientHandlers(Consumer<CompoundTag> state, Consumer<CompoundTag> editor) {
-        stateHandler = state;
-        editorHandler = editor;
-    }
-
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("8");
-        registrar.playToClient(State.TYPE, State.CODEC, (payload, context) -> context.enqueueWork(() -> {
-            if (stateHandler == null) throw new IllegalStateException("Lift client state handler is not initialized");
-            stateHandler.accept(payload.data);
-        }));
-        registrar.playToClient(Editor.TYPE, Editor.CODEC, (payload, context) -> context.enqueueWork(() -> {
-            if (editorHandler == null) throw new IllegalStateException("Lift client editor handler is not initialized");
-            editorHandler.accept(payload.data);
-        }));
-        registrar.playToServer(Command.TYPE, Command.CODEC, (payload, context) -> context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) throw new IllegalStateException("Lift command has no server player");
-            handle(player, payload);
-        }));
+    public static void register() {
+        PayloadTypeRegistry.playS2C().register(State.TYPE, State.CODEC);
+        PayloadTypeRegistry.playS2C().register(Editor.TYPE, Editor.CODEC);
+        PayloadTypeRegistry.playC2S().register(Command.TYPE, Command.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Command.TYPE, (payload, context) -> handle(context.player(), payload));
     }
 
     public static void openCabEditor(ServerPlayer player, LiftCab cab, BlockPos track) {
         EDITORS.put(player.getUUID(), new Grant(player.serverLevel(), track.immutable(), cab.id));
         CompoundTag tag = cab.write(true);
         tag.putString("editor", "cab");
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        ServerPlayNetworking.send(player, new Editor(tag));
     }
 
     public static void openFloorEditor(ServerPlayer player, LiftFloorData floor) {
@@ -90,7 +73,7 @@ public final class LiftPackets {
         CompoundTag tag = floor.getUpdateTag(player.registryAccess());
         tag.putString("editor", "floor");
         tag.putLong("pos", floor.getBlockPos().asLong());
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        ServerPlayNetworking.send(player, new Editor(tag));
     }
 
     public static void closeEditor(UUID player) { EDITORS.remove(player); }
@@ -100,7 +83,7 @@ public final class LiftPackets {
         LiftRiding.resetMovement(player);
         var tag = new CompoundTag();
         tag.putString("editor", "movement_reset");
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        ServerPlayNetworking.send(player, new Editor(tag));
     }
 
     public static void synchronize(ServerLevel level, LiftWorldData data) {
@@ -127,7 +110,7 @@ public final class LiftPackets {
                 entries.add(entry);
             }
             tag.put("lifts", entries);
-            PacketDistributor.sendToPlayer(player, new State(tag));
+            ServerPlayNetworking.send(player, new State(tag));
         }
     }
 

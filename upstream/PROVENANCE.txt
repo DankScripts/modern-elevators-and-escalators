@@ -7,6 +7,8 @@ on escalator slopes, including descending, without overriding jumps or flight.
 Native world tests compare uphill travel with normal walking and exercise both
 directions, all facings, three rider lanes, obstacles, jumping, and stepping off.
 Multiplayer feel still requires testing.
+The user confirmed that the Fabric 1.21.1 development build works and selected
+1.0.1 as a Release for the Realistic Elevators and Escalators CurseForge project.
 
 3.1.6/ is historical reference source at upstream commit
 62179bf4dbbf0787f470eaa6858f9553da19f8c5, whose gradle.properties says 3.1.6.
@@ -29,20 +31,21 @@ entries, not removed or replaced with invented blocks or items.
 The generated English language file adds port feedback without modifying the
 original language resource. generateLiftGeometry adapts the preserved lift
 model source to native model classes, with the door surface corrections below.
-check verifies resource preservation, data migration, and implemented behavior.
-Passing check does not certify full feature parity or a playable port.
-runGameTestServer runs eleven real-world lift tests with a generated, test-only
-structure under build/gameTest, never against an installed game or user world.
-It requires the completion log to confirm all eleven tests passed; a successful
-Java exit before test registration is not accepted as a successful test run.
+Fabric check verifies resource preservation and data migration, runs 25
+regressions and eleven native world tests under the Fabric test server, and
+runs 15 client geometry regressions in a separate Fabric client test runtime.
+Both test runtimes use directories under build, not installed game worlds.
+The server report and client completion marker are checked so an early exit
+cannot count as a successful run. These automated checks do not certify
+graphical gameplay, real multiplayer, or complete feature parity.
 Native SavedData imports original split MessagePack lift files and legacy
 raw_message_pack lift arrays once per dimension. Split records supersede old
 NBT snapshots; existing native lifts are never overwritten. Original lifts
 and unrelated railway files are never written or deleted. An invalid import
 fails explicitly before any imported lifts are committed.
-MessagePack core 0.9.0 is an Apache-2.0 dependency bundled through NeoForge's
-Jar-in-Jar mechanism and added explicitly to development runtime classpaths.
-ModernElevators is the production NeoForge entrypoint. Native runtime code
+MessagePack core 0.9.0 is an Apache-2.0 dependency bundled using Fabric Loom's
+include mechanism and added explicitly to development runtime classpaths.
+ModernElevators is the production Fabric entrypoint. Native runtime code
 handles server ticking, authorized editors, cab snapshots, boarding, walking,
 Shift dismount, flight/gravity restoration, and optional Vivecraft seat riding.
 Client rendering retains the original cab and door geometry, buttons, linked
@@ -110,7 +113,7 @@ Real multiplayer latency and real legacy-world migration still require further
 integration testing; registry and resource
 preservation checks alone do not verify those scenarios.
 processResources tracks mod_version as an explicit input so an incremental
-candidate rebuild cannot retain the previous version in neoforge.mods.toml.
+candidate rebuild cannot retain the previous version in fabric.mod.json.
 Client settings retain the original texture-resolution and render-ratio ranges.
 generatePortFont replaces the removed legacy_unicode provider with a native
 Minecraft default-font reference in generated output, retaining the original

@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.106'
+    id 'fabric-loom' version '1.7.4'
 }
 
 apply from: 'gradle/port-resources.gradle'
@@ -87,7 +87,9 @@ tasks.named('compileJava') { dependsOn 'generateLiftGeometry' }
 tasks.named('sourcesJar') { dependsOn 'generateLiftGeometry' }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    // Minecraft registries and mixins must be initialized by Fabric before these tests run.
+    enabled = false
+    dependsOn 'runGameTest', 'runClientRegression'
 }
 
 def generatedGameTestResources = layout.buildDirectory.dir('generated/gameTestResources')
@@ -150,62 +152,65 @@ repositories {
     mavenCentral()
 }
 
-neoForge {
-    version = neo_version
+loom {
     mods {
-        mtr { sourceSet(sourceSets.main) }
-        mtrGameTests {
-            sourceSet(sourceSets.main)
-            sourceSet(sourceSets.test)
-        }
-    }
-    unitTest {
-        enable()
-        testedMod = mods.mtr
-        loadedMods = [mods.mtr]
+        mtr { sourceSet sourceSets.main }
+        mtr_tests { sourceSet sourceSets.test }
     }
     runs {
-        client {
-            client()
-            loadedMods = [mods.mtr]
-        }
-        server {
+        gameTest {
             server()
-            programArgument '--nogui'
-            loadedMods = [mods.mtr]
+            source sourceSets.test
+            vmArg '-Dfabric-api.gametest'
+            vmArg "-Dfabric-api.gametest.report-file=${file('build/gameTest-results.xml')}"
+            runDir 'build/gameTest'
+            ideConfigGenerated false
         }
-        gameTestServer {
-            type = 'gameTestServer'
-            sourceSet = sourceSets.test
-            loadedMods = [mods.mtrGameTests]
-            gameDirectory = file('build/gameTest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'mtr'
+        clientRegression {
+            client()
+            source sourceSets.test
+            vmArg '-Dmtr.clientRegression=true'
+            runDir 'build/clientRegression'
+            ideConfigGenerated false
         }
     }
 }
 
 dependencies {
-    jarJar(implementation('org.msgpack:msgpack-core')) {
-        version {
-            strictly '[0.9.0,0.10.0)'
-            prefer '0.9.0'
-        }
-    }
-    additionalRuntimeClasspath 'org.msgpack:msgpack-core:0.9.0'
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    include implementation('org.msgpack:msgpack-core:0.9.0')
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    testImplementation 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
-tasks.named('runGameTestServer') {
-    def latestLog = file('build/gameTest/logs/latest.log')
+tasks.named('runGameTest') {
+    def report = file('build/gameTest-results.xml')
     doFirst {
-        if (latestLog.exists() && !latestLog.delete()) {
-            throw new GradleException('Cannot clear the previous GameTest log before validation')
-        }
+        if (report.exists() && !report.delete()) throw new GradleException('Cannot clear the previous Fabric GameTest report')
     }
     doLast {
-        if (!latestLog.isFile() || !latestLog.getText('UTF-8').contains('All 11 required tests passed :)')) {
-            throw new GradleException('The GameTest server did not complete all eleven required lift integration tests')
+        if (!report.isFile()) throw new GradleException('Fabric GameTests did not produce a report')
+        def cases = new XmlSlurper().parse(report).'**'.findAll { it.name() == 'testcase' }
+        def worldCases = cases.findAll { it.@name.text().startsWith('liftworldgametests.') }
+        if (cases.size() != 12 || worldCases.size() != 11
+                || !cases.any { it.@name.text() == 'fabricregressiontests.regressions' }
+                || cases.any { it.failure.size() || it.error.size() }) {
+            throw new GradleException('Fabric GameTests did not pass all eleven world tests and the regression harness')
+        }
+    }
+}
+
+tasks.named('runClientRegression') {
+    def latestLog = file('build/clientRegression/logs/latest.log')
+    doFirst {
+        if (latestLog.exists() && !latestLog.delete()) throw new GradleException('Cannot clear the previous Fabric client regression log')
+    }
+    doLast {
+        if (!latestLog.isFile() || !latestLog.getText('UTF-8').contains('PASS: 15 Fabric client regression tests')) {
+            throw new GradleException('Fabric client regression tests did not complete successfully')
         }
     }
 }
@@ -216,7 +221,7 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('processResources', ProcessResources) {
     inputs.property('mod_version', project.version)
-    filesMatching('META-INF/neoforge.mods.toml') {
+    filesMatching('fabric.mod.json') {
         expand(mod_version: project.version)
     }
 }
@@ -225,9 +230,13 @@ tasks.named('jar', Jar) {
     from('LICENSE')
     manifest {
         attributes('Implementation-Version': project.version,
-                'Implementation-Title': 'Modern Elevators and Escalators - unofficial NeoForge port')
+                'Implementation-Title': 'Modern Elevators and Escalators - unofficial Fabric port')
     }
 
+}
+
+tasks.named('remapJar') {
+    archiveFileName = "${base.archivesName.get()}-${project.version}-fabric.jar"
 }
 
 tasks.register('importOriginal') {

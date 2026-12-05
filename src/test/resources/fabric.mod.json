@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "mtr_tests",
+  "version": "1.0.0",
+  "name": "Modern Elevators Fabric tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["mtr.port.LiftWorldGameTests", "mtr.port.FabricRegressionTests"],
+    "client": ["mtr.port.client.FabricClientRegressionTests"]
+  },
+  "depends": {
+    "mtr": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

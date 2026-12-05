@@ -38,7 +38,7 @@ final class LiftPanelItem extends BlockItem {
         }
         if (!level.isClientSide) {
             updateCustomBlockEntityTag(context.getClickedPos(), level, player, context.getItemInHand(), state);
-            var sound = state.getSoundType(level, context.getClickedPos(), player);
+            var sound = state.getSoundType();
             level.playSound(null, context.getClickedPos(), sound.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS,
                     (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
             level.gameEvent(net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE, context.getClickedPos(),

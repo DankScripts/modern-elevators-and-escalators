@@ -1,20 +1,33 @@
 # Modern Elevators and Escalators
 
-Unofficial Minecraft 1.21.1 NeoForge port of Modern Elevators and Escalators
-3.1.6. This branch contains version 1.0.1. The Forge 1.20.1 port is maintained
-on the `forge` branch.
+Unofficial Minecraft 1.21.1 Fabric port of Modern Elevators and Escalators
+3.1.6, based on the NeoForge 1.0.1 port. This branch contains version 1.0.1;
+the NeoForge and Forge ports are maintained on their respective branches.
+
+Install Fabric Loader 0.16.14 or newer and Fabric API 0.116.19+1.21.1 or
+newer for Minecraft 1.21.1 on both client and server. Clients connecting to a
+server running this mod need a compatible Fabric build.
+
+Client settings are in `config/mtr-client.json`. Render distance is in chunks
+(0 follows Minecraft's view distance); the render-distance ratio ranges from
+0 to 15 and the dynamic texture resolution from 0 to 7. Restart the client
+after editing the settings.
 
 ## Building
 
 Use JDK 21 and the included Gradle wrapper:
 
 ```shell
-sh ./gradlew check runGameTestServer jar
+sh ./gradlew check build
 ```
 
 On Windows, use `gradlew.bat` instead. The distributable is written to
-`build/libs/`. Gradle downloads the required build dependencies on the first
-build. The mod targets NeoForge 21.1.252 or newer within the 21.1 series.
+`build/libs/`; the distributable ends in `1.0.1-fabric.jar`, not `-sources.jar`.
+Gradle downloads the required build dependencies on the first build. `check`
+runs the regression suite in isolated Fabric server and client test runtimes;
+the ordinary Gradle JUnit worker is disabled because it does not load Fabric.
+The client regression run initializes a Minecraft client and exits after testing.
+The user has confirmed the Fabric build works; real multiplayer still requires testing.
 
 ## Attribution
 

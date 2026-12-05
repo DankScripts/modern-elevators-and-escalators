@@ -13,22 +13,23 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderHighlightEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.phys.BlockHitResult;
 import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
@@ -36,7 +37,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public final class LiftClient {
+public final class LiftClient implements ClientModInitializer {
     public record Floor(String number, String description, Direction facing) {}
     private record Model(LiftConfiguration configuration, ModelLift1 model) {}
     record DoorFrame(float previous, float current) {
@@ -64,7 +65,7 @@ public final class LiftClient {
     private static Field vrRunning;
     private static long ticks;
 
-    private LiftClient() {}
+    public LiftClient() {}
 
     public static void accept(CompoundTag tag) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -115,7 +116,7 @@ public final class LiftClient {
     }
 
     public static void send(LiftPackets.Action action, CompoundTag data) {
-        PacketDistributor.sendToServer(new LiftPackets.Command(action, data));
+        ClientPlayNetworking.send(new LiftPackets.Command(action, data));
     }
 
     public static boolean vr() {
@@ -166,11 +167,10 @@ public final class LiftClient {
         MODELS.clear();
     }
 
-    @EventBusSubscriber(modid = "mtr", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
-    public static final class Registration {
-        @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-            event.enqueueWork(() -> {
-                LiftPackets.clientHandlers(LiftClient::accept, LiftClient::openEditor);
+    @Override public void onInitializeClient() {
+                LiftClientConfig.load();
+                ClientPlayNetworking.registerGlobalReceiver(LiftPackets.State.TYPE, (payload, context) -> accept(payload.data()));
+                ClientPlayNetworking.registerGlobalReceiver(LiftPackets.Editor.TYPE, (payload, context) -> openEditor(payload.data()));
                 LiftCabCollision.clientCabs(level -> currentLevel == level && Minecraft.getInstance().level == level
                         ? CABS.values() : java.util.List.of());
                 for (var item : new LiftLinkItem[] {LiftRegistries.CONNECTOR.get(), LiftRegistries.REMOVER.get()}) {
@@ -180,44 +180,38 @@ public final class LiftClient {
                                     net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                                     net.minecraft.world.item.component.CustomData.EMPTY).copyTag().contains("pos", Tag.TAG_LONG) ? 1 : 0);
                 }
-                if (ModList.get().isLoaded("vivecraft")) {
+                if (FabricLoader.getInstance().isModLoaded("vivecraft")) {
                     try {
                         vrRunning = Class.forName("org.vivecraft.client_vr.VRState").getField("VR_RUNNING");
                     } catch (ReflectiveOperationException exception) {
                         throw new IllegalStateException("Installed Vivecraft does not expose its supported VR state API", exception);
                     }
                 }
-            });
-        }
-
-        @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
-
-        @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-            LiftRegistries.ENTITY_TYPES.getEntries().forEach(type -> event.registerEntityRenderer(type.get(), NoopRenderer::new));
-            LiftRegistries.DEVICES.values().forEach(type -> event.registerBlockEntityRenderer(type.get(), LiftDeviceRenderer::new));
-        }
-
-        @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
-            event.registerReloadListener((ResourceManagerReloadListener) manager -> {
-                MODELS.clear();
-                LiftDisplayTextures.clear();
-                LiftCabMusic.clear();
-            });
-        }
+        KeyBindingHelper.registerKeyBinding(MENU);
+        LiftRegistries.ENTITY_TYPES.forEach(type -> EntityRendererRegistry.register(type, NoopRenderer::new));
+        LiftRegistries.DEVICES.values().forEach(type -> BlockEntityRendererRegistry.register(type.get(), LiftDeviceRenderer::new));
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+            @Override public ResourceLocation getFabricId() { return ResourceLocation.fromNamespaceAndPath("mtr", "client_reload"); }
+            @Override public void onResourceManagerReload(ResourceManager manager) {
+                MODELS.clear(); LiftDisplayTextures.clear(); LiftCabMusic.clear();
+            }
+        });
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hit) -> {
+            var level = Minecraft.getInstance().level;
+            return !(level != null && hit instanceof BlockHitResult block
+                    && level.getBlockState(block.getBlockPos()).getBlock() instanceof LiftDoorBlock);
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(Gameplay::tick);
+        WorldRenderEvents.AFTER_ENTITIES.register(Gameplay::render);
     }
 
-    @EventBusSubscriber(modid = "mtr", value = Dist.CLIENT)
     public static final class Gameplay {
-        @SubscribeEvent public static void highlight(RenderHighlightEvent.Block event) {
-            var level = Minecraft.getInstance().level;
-            if (level != null && level.getBlockState(event.getTarget().getBlockPos()).getBlock() instanceof LiftDoorBlock) {
-                event.setCanceled(true);
-            }
-        }
-
-        @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
-            Minecraft minecraft = Minecraft.getInstance();
+        public static void tick(Minecraft minecraft) {
             if (minecraft.player == null || minecraft.level == null || minecraft.getConnection() == null) {
+                clear();
+                return;
+            }
+            if (!ClientPlayNetworking.canSend(LiftPackets.Command.TYPE)) {
                 clear();
                 return;
             }
@@ -300,14 +294,13 @@ public final class LiftClient {
             if (ticks % 20 == 0) LiftDisplayTextures.expire(ticks);
         }
 
-        @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        public static void render(WorldRenderContext event) {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.level == null || minecraft.level != currentLevel) return;
-            var matrices = event.getPoseStack();
-            var buffers = minecraft.renderBuffers().bufferSource();
-            float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-            Vec3 camera = event.getCamera().getPosition();
+            var matrices = event.matrixStack();
+            var buffers = event.consumers();
+            float partial = event.tickCounter().getGameTimeDeltaPartialTick(false);
+            Vec3 camera = event.camera().getPosition();
             double distance = LiftClientConfig.RENDER_DISTANCE.get() == 0
                     ? minecraft.options.renderDistance().get() * 16.0 * (LiftClientConfig.RENDER_DISTANCE_RATIO.get() + 1) / 8
                     : LiftClientConfig.RENDER_DISTANCE.get() * 16.0;
@@ -316,7 +309,7 @@ public final class LiftClient {
                 Vec3 center = PREVIOUS.getOrDefault(cab.id, cab.center()).lerp(CURRENT.getOrDefault(cab.id, cab.center()), partial);
                 if (center.distanceToSqr(camera) > distance * distance
                         && (minecraft.player == null || !cab.riders.containsKey(minecraft.player.getUUID()))) continue;
-                if (!event.getFrustum().isVisible(new AABB(center.x - configuration.width(), center.y - 1, center.z - configuration.depth(),
+                if (!event.frustum().isVisible(new AABB(center.x - configuration.width(), center.y - 1, center.z - configuration.depth(),
                         center.x + configuration.width(), center.y + configuration.height() / 2.0, center.z + configuration.depth()))) continue;
                 Model model = MODELS.get(cab.id);
                 if (model == null || model.configuration.height() != configuration.height()
@@ -346,7 +339,6 @@ public final class LiftClient {
                 }
                 matrices.popPose();
             }
-            buffers.endBatch();
         }
     }
 

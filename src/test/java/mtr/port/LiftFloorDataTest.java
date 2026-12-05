@@ -27,7 +27,7 @@ public final class LiftFloorDataTest {
         floor.setData("Roof", "Upper landing", false);
         var client = new LiftFloorData(PortTestBootstrap.FLOOR_DATA.get(), BlockPos.ZERO,
                 PortTestBootstrap.FLOOR.get().defaultBlockState());
-        client.handleUpdateTag(floor.getUpdateTag(registries), registries);
+        client.loadWithComponents(floor.getUpdateTag(registries), registries);
         assertEquals("Roof", client.floorNumber());
         assertEquals("Upper landing", client.floorDescription());
         assertFalse(client.shouldDing());

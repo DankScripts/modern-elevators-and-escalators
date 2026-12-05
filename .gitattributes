@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# These imported assets are verified against the original JAR byte for byte.
+src/main/resources/assets/** -text
+src/main/resources/data/** -text

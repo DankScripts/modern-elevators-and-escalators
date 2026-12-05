@@ -1,81 +1,62 @@
 package mtr.port;
 
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.Registries;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
-@Mod("mtr")
-public final class ModernElevators {
-    private static final DeferredRegister<CreativeModeTab> TABS =
-            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "mtr");
-
-    public ModernElevators(IEventBus bus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.CLIENT, LiftClientConfig.SPEC);
-        LiftRegistries.register(bus);
-        TABS.register("escalators_lifts", () -> CreativeModeTab.builder()
-                .title(Component.translatable("itemGroup.mtr.escalators_lifts"))
-                .icon(() -> new ItemStack(LiftRegistries.ESCALATOR.get()))
-                .displayItems((parameters, output) -> LiftRegistries.ITEMS.getEntries()
-                        .forEach(item -> output.accept(item.get()))).build());
-        TABS.register(bus);
-        bus.addListener(LiftPackets::register);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::tick);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::logout);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::changedDimension);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::respawn);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::stopped);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::commands);
-    }
-
-    private static void tick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) {
+public final class ModernElevators implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        LiftRegistries.register();
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,
+                ResourceLocation.fromNamespaceAndPath("mtr", "escalators_lifts"), FabricItemGroup.builder()
+                        .title(Component.translatable("itemGroup.mtr.escalators_lifts"))
+                        .icon(() -> new ItemStack(LiftRegistries.ESCALATOR.get()))
+                        .displayItems((parameters, output) -> LiftRegistries.ITEMS.forEach(output::accept)).build());
+        LiftPackets.register();
+        ServerTickEvents.END_WORLD_TICK.register(level -> {
             LiftWorldData data = LiftWorldData.get(level);
             data.tick();
             LiftRiding.tick(level, data);
             LiftPackets.synchronize(level, data);
-        }
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> release(handler.player, false));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            if (!ServerPlayNetworking.canSend(handler.player, LiftPackets.State.TYPE)
+                    || !ServerPlayNetworking.canSend(handler.player, LiftPackets.Editor.TYPE)) {
+                handler.disconnect(Component.literal("Modern Elevators and Escalators requires a compatible Fabric client mod."));
+            }
+        });
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> release(player, true));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> release(player, true));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            LiftRiding.clear();
+            LiftPackets.clear();
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("mtr")
+                        .then(Commands.literal("resetmovement").executes(context -> {
+                            LiftPackets.resetMovement(context.getSource().getPlayerOrException());
+                            context.getSource().sendSuccess(() -> Component.translatable("port.mtr.movement_reset"), false);
+                            return 1;
+                        }))));
     }
 
-    private static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) LiftRiding.release(player, false);
-        LiftPackets.closeEditor(event.getEntity().getUUID());
-    }
-
-    private static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) LiftRiding.release(player, true);
-        LiftPackets.closeEditor(event.getEntity().getUUID());
-    }
-
-    private static void respawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) LiftRiding.release(player, true);
-        LiftPackets.closeEditor(event.getEntity().getUUID());
-    }
-
-    private static void stopped(ServerStoppedEvent event) {
-        LiftRiding.clear();
-        LiftPackets.clear();
-    }
-
-    private static void commands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("mtr")
-                .then(Commands.literal("resetmovement").executes(context -> {
-                    LiftPackets.resetMovement(context.getSource().getPlayerOrException());
-                    context.getSource().sendSuccess(() -> Component.translatable("port.mtr.movement_reset"), false);
-                    return 1;
-                })));
+    private static void release(ServerPlayer player, boolean restore) {
+        LiftRiding.release(player, restore);
+        LiftPackets.closeEditor(player.getUUID());
     }
 }
