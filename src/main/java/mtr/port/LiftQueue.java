@@ -18,12 +18,12 @@ public final class LiftQueue {
     }
 
     public OptionalInt target() {
-        return stops.isEmpty() ? OptionalInt.empty() : OptionalInt.of(stops.getFirst().floor());
+        return stops.isEmpty() ? OptionalInt.empty() : OptionalInt.of(stops.get(0).floor());
     }
 
     public void arrived() {
         if (!stops.isEmpty()) {
-            stops.removeFirst();
+            stops.remove(0);
         }
     }
 
@@ -63,7 +63,7 @@ public final class LiftQueue {
             return 0;
         }
         List<Stop> route = new ArrayList<>(stops);
-        route.addFirst(new Stop(currentFloor, currentMovingUp));
+        route.add(0, new Stop(currentFloor, currentMovingUp));
         int distance = 0;
         for (int i = 0; i < route.size() - 1; i++) {
             Stop previous = route.get(i);
@@ -84,7 +84,7 @@ public final class LiftQueue {
             }
             distance += Math.abs(next.floor() - previous.floor());
         }
-        int lastFloor = stops.isEmpty() ? currentFloor : stops.getLast().floor();
+        int lastFloor = stops.isEmpty() ? currentFloor : stops.get(stops.size() - 1).floor();
         if (shouldAdd) {
             stops.add(new Stop(newFloor, noDirection ? newFloor > lastFloor : newMovingUp));
         }

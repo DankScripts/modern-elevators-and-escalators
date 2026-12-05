@@ -51,7 +51,7 @@ public final class LiftCab {
         if (floors.isEmpty()) throw new IllegalArgumentException("A lift needs at least one landing");
         List<BlockPos> sorted = floors.stream().map(BlockPos::immutable).distinct()
                 .sorted(Comparator.comparingInt(BlockPos::getY)).toList();
-        BlockPos first = sorted.getFirst();
+        BlockPos first = sorted.get(0);
         if (sorted.stream().anyMatch(pos -> pos.getX() != first.getX() || pos.getZ() != first.getZ())) {
             throw new IllegalArgumentException("Lift landing tracks must share a vertical column");
         }
@@ -64,7 +64,7 @@ public final class LiftCab {
     }
 
     public Vec3 center() {
-        BlockPos anchor = floors.getFirst();
+        BlockPos anchor = floors.get(0);
         return new Vec3(anchor.getX() + configuration.offsetX() / 2.0,
                 motion.position() + configuration.offsetY(), anchor.getZ() + configuration.offsetZ() / 2.0);
     }

@@ -17,18 +17,17 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderHighlightEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
@@ -48,7 +47,7 @@ public final class LiftClient {
     public static final Map<Long, LiftConfiguration> PREVIEWS = new HashMap<>();
     public static final KeyMapping MENU = new KeyMapping("key.mtr.lift_menu", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_Z, "category.mtr.keybinding");
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1.png");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("mtr", "textures/entity/lift_1.png");
     private static final Map<Long, Vec3> PREVIOUS = new HashMap<>();
     private static final Map<Long, Vec3> CURRENT = new HashMap<>();
     private static final Map<Long, DoorFrame> DOOR_FRAMES = new HashMap<>();
@@ -115,7 +114,7 @@ public final class LiftClient {
     }
 
     public static void send(LiftPackets.Action action, CompoundTag data) {
-        PacketDistributor.sendToServer(new LiftPackets.Command(action, data));
+        LiftPackets.sendToServer(new LiftPackets.Command(action, data));
     }
 
     public static boolean vr() {
@@ -175,10 +174,9 @@ public final class LiftClient {
                         ? CABS.values() : java.util.List.of());
                 for (var item : new LiftLinkItem[] {LiftRegistries.CONNECTOR.get(), LiftRegistries.REMOVER.get()}) {
                     net.minecraft.client.renderer.item.ItemProperties.register(item,
-                            ResourceLocation.fromNamespaceAndPath("mtr", "selected"),
-                            (stack, level, entity, seed) -> stack.getOrDefault(
-                                    net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                                    net.minecraft.world.item.component.CustomData.EMPTY).copyTag().contains("pos", Tag.TAG_LONG) ? 1 : 0);
+                            new ResourceLocation("mtr", "selected"),
+                            (stack, level, entity, seed) -> stack.hasTag()
+                                    && stack.getTag().contains("pos", Tag.TAG_LONG) ? 1 : 0);
                 }
                 if (ModList.get().isLoaded("vivecraft")) {
                     try {
@@ -215,7 +213,8 @@ public final class LiftClient {
             }
         }
 
-        @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) return;
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.player == null || minecraft.level == null || minecraft.getConnection() == null) {
                 clear();
@@ -306,7 +305,7 @@ public final class LiftClient {
             if (minecraft.level == null || minecraft.level != currentLevel) return;
             var matrices = event.getPoseStack();
             var buffers = minecraft.renderBuffers().bufferSource();
-            float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            float partial = event.getPartialTick();
             Vec3 camera = event.getCamera().getPosition();
             double distance = LiftClientConfig.RENDER_DISTANCE.get() == 0
                     ? minecraft.options.renderDistance().get() * 16.0 * (LiftClientConfig.RENDER_DISTANCE_RATIO.get() + 1) / 8

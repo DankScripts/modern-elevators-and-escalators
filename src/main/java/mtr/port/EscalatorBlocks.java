@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -82,7 +82,7 @@ public final class EscalatorBlocks {
             return state;
         }
 
-        @Override protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+        @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                                    LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
             if (sideDirection(state) == direction && !neighbor.is(this)) {
                 return Blocks.AIR.defaultBlockState();
@@ -105,7 +105,7 @@ public final class EscalatorBlocks {
             return behindSame ? Orientation.LANDING_TOP : Orientation.LANDING_BOTTOM;
         }
 
-        @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+        @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                                          CollisionContext context) {
             Orientation orientation = orientation(level, pos, state);
             return orientation == Orientation.SLOPE || orientation == Orientation.TRANSITION_TOP
@@ -139,25 +139,25 @@ public final class EscalatorBlocks {
                     .setValue(DIRECTION, false).setValue(STATUS, true));
         }
 
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(FACING, SIDE, ORIENTATION, DIRECTION, STATUS);
         }
 
-        @Override protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+        @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                                    LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
             return direction == Direction.UP && !(neighbor.getBlock() instanceof SideBlock)
                     ? Blocks.AIR.defaultBlockState()
                     : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
         }
 
-        @Override public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        @Override public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
             if (!level.isClientSide && player.isCreative() && state.getValue(SIDE) == Side.RIGHT) {
                 level.setBlock(pos.relative(sideDirection(state)), Blocks.AIR.defaultBlockState(), 35);
             }
-            return super.playerWillDestroy(level, pos, state, player);
+            super.playerWillDestroy(level, pos, state, player);
         }
 
-        @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+        @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                                          CollisionContext context) {
             Orientation orientation = state.getValue(ORIENTATION);
             if (orientation == Orientation.SLOPE || orientation == Orientation.TRANSITION_TOP) {
@@ -167,7 +167,7 @@ public final class EscalatorBlocks {
                     ? box(0, 0, 0, 16, 15, 16) : box(1, 0, 1, 15, 15, 15);
         }
 
-        @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
             if (state.getValue(STATUS)) {
                 Direction facing = state.getValue(FACING);
                 double speed = state.getValue(DIRECTION) ? 0.1F : -0.1F;
@@ -182,18 +182,19 @@ public final class EscalatorBlocks {
             }
         }
 
-        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+        @Override public InteractionResult use(BlockState state, Level level,
                                                             BlockPos pos, Player player, InteractionHand hand,
                                                             BlockHitResult hit) {
+            ItemStack stack = player.getItemInHand(hand);
             if (!BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("mtr:brush")) {
-                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                return InteractionResult.PASS;
             }
             if (!level.isClientSide && hand == InteractionHand.MAIN_HAND) {
                 boolean direction = state.getValue(DIRECTION);
                 boolean running = state.getValue(STATUS);
                 updateConnected(level, pos, state.getValue(FACING), !running, !running || direction);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
         private void updateConnected(Level level, BlockPos start, Direction facing, boolean direction, boolean running) {
@@ -228,18 +229,18 @@ public final class EscalatorBlocks {
                     .setValue(SIDE, Side.LEFT).setValue(ORIENTATION, Orientation.LANDING_BOTTOM));
         }
 
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(FACING, SIDE, ORIENTATION);
         }
 
-        @Override protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+        @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                                    LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
             return direction == Direction.DOWN && !(neighbor.getBlock() instanceof Step)
                     ? Blocks.AIR.defaultBlockState()
                     : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
         }
 
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
+        @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
                                                 CollisionContext context) {
             Orientation orientation = orientation(level, pos, state);
             boolean right = state.getValue(SIDE) == Side.RIGHT;
@@ -248,24 +249,24 @@ public final class EscalatorBlocks {
                     state.getValue(FACING));
         }
 
-        @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+        @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                                          CollisionContext context) {
             return Shapes.join(getShape(state, level, pos, context),
                     super.getCollisionShape(state, level, pos, context), BooleanOp.AND);
         }
 
-        @Override protected VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos,
+        @Override public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos,
                                                       CollisionContext context) {
             return Shapes.empty();
         }
 
-        @Override public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        @Override public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
             if (!level.isClientSide && player.isCreative()) {
                 BlockPos base = pos.below();
                 if (state.getValue(SIDE) == Side.RIGHT) base = base.relative(sideDirection(state));
                 level.setBlock(base, Blocks.AIR.defaultBlockState(), 35);
             }
-            return super.playerWillDestroy(level, pos, state, player);
+            super.playerWillDestroy(level, pos, state, player);
         }
     }
 

@@ -1,20 +1,21 @@
 # Modern Elevators and Escalators
 
-Unofficial Minecraft 1.21.1 NeoForge port of Modern Elevators and Escalators
-3.1.6. This branch contains version 1.0.1. The Forge 1.20.1 port is maintained
-on the `forge` branch.
+Unofficial Minecraft 1.20.1 Forge backport of Modern Elevators and Escalators
+3.1.6. This branch contains version 1.0.1. The NeoForge 1.21.1 port is maintained
+on the `neoforge` branch.
 
 ## Building
 
-Use JDK 21 and the included Gradle wrapper:
+Use JDK 17 (or a Gradle JVM with a JDK 17 toolchain) and the included Gradle wrapper:
 
 ```shell
-sh ./gradlew check runGameTestServer jar
+sh ./gradlew check runGameTestServer jarJar
 ```
 
 On Windows, use `gradlew.bat` instead. The distributable is written to
-`build/libs/`. Gradle downloads the required build dependencies on the first
-build. The mod targets NeoForge 21.1.252 or newer within the 21.1 series.
+`build/libs/`. Use the jarJar output, not the slim JAR. Gradle downloads the
+required build dependencies on the first build. The mod targets Forge 47.4.28
+or newer within the 47.x series.
 
 ## Attribution
 

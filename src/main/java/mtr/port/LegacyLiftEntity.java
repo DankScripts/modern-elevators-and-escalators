@@ -56,8 +56,8 @@ public final class LegacyLiftEntity extends Entity {
         }
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected boolean canAddPassenger(Entity entity) { return !hasPassenger(entity); }
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {}
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
+    @Override public void defineSynchedData() {}
+    @Override public boolean canAddPassenger(Entity entity) { return !hasPassenger(entity); }
+    @Override public void readAdditionalSaveData(CompoundTag tag) {}
+    @Override public void addAdditionalSaveData(CompoundTag tag) {}
 }

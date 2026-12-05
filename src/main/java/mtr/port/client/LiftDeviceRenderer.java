@@ -38,7 +38,7 @@ final class LiftDeviceRenderer implements BlockEntityRenderer<LiftBlockData> {
 
     LiftDeviceRenderer(BlockEntityRendererProvider.Context context) {}
 
-    private static ResourceLocation texture(String path) { return ResourceLocation.fromNamespaceAndPath("mtr", path); }
+    private static ResourceLocation texture(String path) { return new ResourceLocation("mtr", path); }
 
     private static ModelMapper cube(int tw, int th, int x, int y, int z, int w, int h, int d) {
         ModelDataWrapper wrapper = new ModelDataWrapper(tw, th);
@@ -86,10 +86,10 @@ final class LiftDeviceRenderer implements BlockEntityRenderer<LiftBlockData> {
                     var from = new net.minecraft.world.phys.Vec3(facing.getStepX() / 2.0, 0.25, facing.getStepZ() / 2.0);
                     var normal = target.subtract(from).normalize();
                     var line = buffers.getBuffer(RenderType.lines());
-                    line.addVertex(matrices.last(), (float) from.x, (float) from.y, (float) from.z)
-                            .setColor(255, 255, 255, 255).setNormal(matrices.last(), (float) normal.x, (float) normal.y, (float) normal.z);
-                    line.addVertex(matrices.last(), (float) target.x, (float) target.y, (float) target.z)
-                            .setColor(255, 255, 255, 255).setNormal(matrices.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+                    line.vertex(matrices.last().pose(), (float) from.x, (float) from.y, (float) from.z)
+                            .color(255, 255, 255, 255).normal(matrices.last().normal(), (float) normal.x, (float) normal.y, (float) normal.z).endVertex();
+                    line.vertex(matrices.last().pose(), (float) target.x, (float) target.y, (float) target.z)
+                            .color(255, 255, 255, 255).normal(matrices.last().normal(), (float) normal.x, (float) normal.y, (float) normal.z).endVertex();
                 }
             }
             if (data.kind == LiftBlockData.Kind.BUTTONS) buttons(data, matrices, buffers, facing);
@@ -213,13 +213,13 @@ final class LiftDeviceRenderer implements BlockEntityRenderer<LiftBlockData> {
             float x, float y, float w, float h, float u0, float v0, float u1, float v1, int color) {
         var vertices = buffers.getBuffer(RenderType.entityTranslucent(texture));
         var matrix = pose.last();
-        vertices.addVertex(matrix, x, y, 0).setColor(color).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(matrix, 0, 0, 1);
-        vertices.addVertex(matrix, x, y + h, 0).setColor(color).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(matrix, 0, 0, 1);
-        vertices.addVertex(matrix, x + w, y + h, 0).setColor(color).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(matrix, 0, 0, 1);
-        vertices.addVertex(matrix, x + w, y, 0).setColor(color).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(matrix, 0, 0, 1);
+        vertices.vertex(matrix.pose(), x, y, 0).color(color).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(matrix.normal(), 0, 0, 1).endVertex();
+        vertices.vertex(matrix.pose(), x, y + h, 0).color(color).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(matrix.normal(), 0, 0, 1).endVertex();
+        vertices.vertex(matrix.pose(), x + w, y + h, 0).color(color).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(matrix.normal(), 0, 0, 1).endVertex();
+        vertices.vertex(matrix.pose(), x + w, y, 0).color(color).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT).normal(matrix.normal(), 0, 0, 1).endVertex();
     }
 }

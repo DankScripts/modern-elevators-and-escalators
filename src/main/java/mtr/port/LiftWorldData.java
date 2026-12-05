@@ -3,7 +3,7 @@ package mtr.port;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -52,8 +52,8 @@ public final class LiftWorldData extends SavedData {
     }
 
     public static LiftWorldData get(ServerLevel level) {
-        LiftWorldData data = level.getDataStorage().computeIfAbsent(new Factory<>(() -> new LiftWorldData(level),
-                (tag, registries) -> new LiftWorldData(level, tag), null), "mtr_lift_port");
+        LiftWorldData data = level.getDataStorage().computeIfAbsent(
+                tag -> new LiftWorldData(level, tag), () -> new LiftWorldData(level), "mtr_lift_port");
         data.importLegacy();
         return data;
     }
@@ -123,10 +123,10 @@ public final class LiftWorldData extends SavedData {
         if (existing.isEmpty()) {
             long id;
             do { id = UUID.randomUUID().getLeastSignificantBits(); } while (lifts.containsKey(id));
-            result = new LiftCab(id, floors, LiftConfiguration.defaults(facing), floors.getFirst().getY());
+            result = new LiftCab(id, floors, LiftConfiguration.defaults(facing), floors.get(0).getY());
             lifts.put(id, result);
         } else {
-            result = existing.getFirst();
+            result = existing.get(0);
             result.setFloors(floors);
             for (int i = 1; i < existing.size(); i++) {
                 result.riders.putAll(existing.get(i).riders);
@@ -209,7 +209,7 @@ public final class LiftWorldData extends SavedData {
                 && doorPositions(cab, false, floor.getY() + cab.configuration.offsetY()).contains(lower))).toList();
         if (matches.size() > 1) throw new IllegalArgumentException("Door matches more than one lift");
         if (matches.isEmpty()) return Optional.empty();
-        LiftCab cab = matches.getFirst();
+        LiftCab cab = matches.get(0);
         cab.setOutOfService(!cab.motion.isOutOfService());
         updateServiceDoors(cab);
         setDirty();
@@ -269,7 +269,7 @@ public final class LiftWorldData extends SavedData {
         return available;
     }
 
-    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    @Override public CompoundTag save(CompoundTag tag) {
         tag.putBoolean("legacy_imported", legacyImported);
         ListTag entries = new ListTag();
         lifts.values().forEach(cab -> entries.add(cab.write(false)));

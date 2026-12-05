@@ -3,7 +3,7 @@ package mtr.port;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
@@ -48,7 +48,7 @@ public class LiftTrackBlock extends Block {
         return defaultBlockState().setValue(FACING, facing);
     }
 
-    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
+    @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
                                             CollisionContext context) {
         return BlockShapes.horizontalBox(6, 0, 0, 10, 16, 1, state.getValue(FACING));
     }
@@ -61,7 +61,7 @@ public class LiftTrackBlock extends Block {
         return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+    @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
     }
 
@@ -76,17 +76,18 @@ public class LiftTrackBlock extends Block {
             return new LiftFloorData(blockEntityType.get(), pos, state);
         }
 
-        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+        @Override public InteractionResult use(BlockState state, Level level,
                 BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-            if (!LiftControlBlocks.brush(stack)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            ItemStack stack = player.getItemInHand(hand);
+            if (!LiftControlBlocks.brush(stack)) return InteractionResult.PASS;
             if (player instanceof ServerPlayer serverPlayer) {
                 if (!level.mayInteract(player, pos) || !player.mayUseItemAt(pos, hit.getDirection(), stack)) {
                     player.displayClientMessage(net.minecraft.network.chat.Component.translatable("port.mtr.placement_blocked"), true);
-                    return ItemInteractionResult.FAIL;
+                    return InteractionResult.FAIL;
                 }
                 if (level.getBlockEntity(pos) instanceof LiftFloorData floor) LiftPackets.openFloorEditor(serverPlayer, floor);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
     }
 }

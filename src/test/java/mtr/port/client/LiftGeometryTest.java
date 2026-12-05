@@ -103,7 +103,7 @@ public final class LiftGeometryTest {
     @Test
     public void cabinAndLandingAssembliesHaveSeparateFacesThroughoutDoorTravel() throws Exception {
         var renderer = new LiftDeviceRenderer(null);
-        var texture = ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1.png");
+        var texture = new ResourceLocation("mtr", "textures/entity/lift_1.png");
         for (boolean odd : new boolean[] {false, true}) {
             var model = new ModelLift1(6, odd ? 3 : 2, 3, true);
             var leftFrame = landingFrame("lift_door_edge_left" + (odd ? "_odd" : ""));
@@ -265,7 +265,7 @@ public final class LiftGeometryTest {
     @Test
     public void emergencyLightingDimsAndReddensTheInteriorWithoutChangingTheExterior() {
         var model = new ModelLift1(4, 3, 3, false);
-        var texture = ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1.png");
+        var texture = new ResourceLocation("mtr", "textures/entity/lift_1.png");
         List<Vertices> normal = new ArrayList<>();
         List<Vertices> emergency = new ArrayList<>();
         model.renderCab(new PoseStack(), layer -> {
@@ -287,10 +287,10 @@ public final class LiftGeometryTest {
                     "Emergency lighting retained daylight or full brightness");
         }
         for (int stage : new int[] {2, 4}) {
-            assertArrayEquals(normal.get(stage).colors.getFirst(), emergency.get(stage).colors.getFirst());
-            assertArrayEquals(normal.get(stage).lights.getFirst(), emergency.get(stage).lights.getFirst());
+            assertArrayEquals(normal.get(stage).colors.get(0), emergency.get(stage).colors.get(0));
+            assertArrayEquals(normal.get(stage).lights.get(0), emergency.get(stage).lights.get(0));
         }
-        assertTrue(normal.getFirst().lights.stream().anyMatch(light -> light[1] > 0));
+        assertTrue(normal.get(0).lights.stream().anyMatch(light -> light[1] > 0));
     }
 
     @Test
@@ -363,7 +363,7 @@ public final class LiftGeometryTest {
                 var definition = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("elevator_music")
                         .getAsJsonArray("sounds").get(0).getAsJsonObject();
                 var resolved = new net.minecraft.client.resources.sounds.Sound(
-                        ResourceLocation.parse(definition.get("name").getAsString()),
+                        definition.get("name").getAsString(),
                         net.minecraft.util.valueproviders.ConstantFloat.of(1), net.minecraft.util.valueproviders.ConstantFloat.of(1),
                         1, net.minecraft.client.resources.sounds.Sound.Type.FILE, definition.get("stream").getAsBoolean(),
                         false, 16);
@@ -444,11 +444,11 @@ public final class LiftGeometryTest {
                             return new Vertices();
                         }, 0, 0);
                         List<RenderType> expected = new ArrayList<>();
-                        expected.add(RenderType.entityCutout(ResourceLocation.fromNamespaceAndPath("mtr",
+                        expected.add(RenderType.entityCutout(new ResourceLocation("mtr",
                                 "textures/block/lift_door_" + (half == DoubleBlockHalf.UPPER ? "top" : "bottom")
                                         + "_" + side.name().toLowerCase(java.util.Locale.ROOT) + "_1.png")));
                         if (half == DoubleBlockHalf.UPPER) {
-                            expected.add(RenderType.entityCutout(ResourceLocation.fromNamespaceAndPath("mtr",
+                            expected.add(RenderType.entityCutout(new ResourceLocation("mtr",
                                     "textures/sign/door_not_in_use.png")));
                         }
                         assertEquals(expected, layers,
@@ -468,10 +468,10 @@ public final class LiftGeometryTest {
                 textures.add((ResourceLocation) field.get(null));
             }
         }
-        textures.add(ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1.png"));
+        textures.add(new ResourceLocation("mtr", "textures/entity/lift_1.png"));
         for (String half : List.of("top", "bottom")) {
             for (String side : List.of("left", "right")) {
-                textures.add(ResourceLocation.fromNamespaceAndPath("mtr",
+                textures.add(new ResourceLocation("mtr",
                         "textures/block/lift_door_" + half + "_" + side + "_1.png"));
             }
         }
@@ -485,7 +485,7 @@ public final class LiftGeometryTest {
 
     @Test
     public void wallAndDoorStylesChooseIndependentCulledLayersWithoutAddingGeometry() {
-        var texture = ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1.png");
+        var texture = new ResourceLocation("mtr", "textures/entity/lift_1.png");
         var model = new ModelLift1(4, 3, 3, true);
         List<Vertices> baseline = new ArrayList<>();
         for (int combination = 0; combination < 4; combination++) {
@@ -562,8 +562,8 @@ public final class LiftGeometryTest {
             }
             if (!onPlane || maxX - minX < 1E-5 || maxZ - minZ < 1E-5) continue;
             faces.add(new float[] {minX, maxX, minZ, maxZ});
-            cuts.add(Math.clamp(minZ, -halfDepth, halfDepth));
-            cuts.add(Math.clamp(maxZ, -halfDepth, halfDepth));
+            cuts.add(net.minecraft.util.Mth.clamp(minZ, -halfDepth, halfDepth));
+            cuts.add(net.minecraft.util.Mth.clamp(maxZ, -halfDepth, halfDepth));
         }
         var rows = new ArrayList<>(cuts);
         for (int row = 1; row < rows.size(); row++) {
@@ -715,23 +715,26 @@ public final class LiftGeometryTest {
         final List<int[]> colors = new ArrayList<>();
         final List<int[]> lights = new ArrayList<>();
         final List<float[]> normals = new ArrayList<>();
-        @Override public VertexConsumer addVertex(float x, float y, float z) {
-            positions.add(new float[] {x, y, z});
+        @Override public VertexConsumer vertex(double x, double y, double z) {
+            positions.add(new float[] {(float) x, (float) y, (float) z});
             return this;
         }
-        @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        @Override public VertexConsumer color(int red, int green, int blue, int alpha) {
             colors.add(new int[] {red, green, blue, alpha});
             return this;
         }
-        @Override public VertexConsumer setUv(float u, float v) { return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { return this; }
-        @Override public VertexConsumer setUv2(int u, int v) {
+        @Override public VertexConsumer uv(float u, float v) { return this; }
+        @Override public VertexConsumer overlayCoords(int u, int v) { return this; }
+        @Override public VertexConsumer uv2(int u, int v) {
             lights.add(new int[] {u, v});
             return this;
         }
-        @Override public VertexConsumer setNormal(float x, float y, float z) {
+        @Override public VertexConsumer normal(float x, float y, float z) {
             normals.add(new float[] {x, y, z});
             return this;
         }
+        @Override public void endVertex() {}
+        @Override public void defaultColor(int red, int green, int blue, int alpha) {}
+        @Override public void unsetDefaultColor() {}
     }
 }

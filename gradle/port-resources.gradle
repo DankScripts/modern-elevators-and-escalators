@@ -101,10 +101,7 @@ tasks.register('generatePortDoorSign') {
 }
 
 def portDataPath = { String path ->
-    path.replaceFirst('^(data/[^/]+)/recipes/', '$1/recipe/')
-            .replaceFirst('^(data/[^/]+)/loot_tables/', '$1/loot_table/')
-            .replaceFirst('^(data/[^/]+/tags)/items/', '$1/item/')
-            .replaceFirst('^(data/[^/]+/tags)/blocks/', '$1/block/')
+    path
 }
 
 def optionalInactiveTagEntries = { String path, json, registries ->
@@ -289,9 +286,6 @@ tasks.register('generatePortData') {
             def destination = new File(generatedData.get().asFile, path)
             destination.parentFile.mkdirs()
             def json = new JsonSlurper().parse(original, 'UTF-8')
-            if (relative.contains('/recipes/') && json.result instanceof Map && json.result.containsKey('item')) {
-                json.result.id = json.result.remove('item')
-            }
             optionalInactiveTagEntries(relative, json, registries)
             destination.setText(JsonOutput.prettyPrint(JsonOutput.toJson(json)), 'UTF-8')
         }
@@ -301,7 +295,7 @@ tasks.register('generatePortData') {
                 throw new GradleException("Cannot remove stale generated data file: ${generated}")
             }
         }
-        logger.lifecycle("Migrated ${expected.size()} recipes, loot tables and tags to the 1.21 resource layout")
+        logger.lifecycle("Prepared ${expected.size()} recipes, loot tables and tags in the 1.20.1 resource layout")
     }
 }
 
@@ -343,12 +337,9 @@ tasks.register('verifyPortData') {
             def target = new File(generatedData.get().asFile, portDataPath(relative))
             def before = new JsonSlurper().parse(original)
             def after = new JsonSlurper().parse(target)
-            if (relative.contains('/recipes/')) {
-                before.result.id = before.result.remove('item')
-            }
             optionalInactiveTagEntries(relative, before, registries)
             if (before != after) {
-                throw new GradleException("Data changed beyond its required 1.21 migration: ${relative}")
+                throw new GradleException("Data changed beyond optional inactive tags: ${relative}")
             }
         }
         logger.lifecycle("PASS: all ${originals.size()} data files retained; all 16 recipes preserve ingredients and output counts")
@@ -360,7 +351,7 @@ tasks.register('verifyPortEntrypoint') {
     doLast {
         if (!new File(layout.buildDirectory.dir('classes/java/main').get().asFile,
                 'mtr/port/ModernElevators.class').isFile()) {
-            throw new GradleException('The full port is unfinished: no NeoForge runtime entrypoint. Refusing to package a nonfunctional mod.')
+            throw new GradleException('The full backport is unfinished: no Forge runtime entrypoint. Refusing to package a nonfunctional mod.')
         }
     }
 }

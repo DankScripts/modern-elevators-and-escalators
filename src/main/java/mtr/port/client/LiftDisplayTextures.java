@@ -92,8 +92,8 @@ final class LiftDisplayTextures {
     private static void loadFonts() {
         if (latin != null && cjk != null) return;
         var resources = Minecraft.getInstance().getResourceManager();
-        try (var first = resources.open(ResourceLocation.fromNamespaceAndPath("mtr", "font/noto-sans-semibold.ttf"));
-             var second = resources.open(ResourceLocation.fromNamespaceAndPath("mtr", "font/noto-serif-cjk-tc-semibold.ttf"))) {
+        try (var first = resources.open(new ResourceLocation("mtr", "font/noto-sans-semibold.ttf"));
+             var second = resources.open(new ResourceLocation("mtr", "font/noto-serif-cjk-tc-semibold.ttf"))) {
             latin = Font.createFont(Font.TRUETYPE_FONT, first);
             cjk = Font.createFont(Font.TRUETYPE_FONT, second);
         } catch (IOException | FontFormatException exception) {

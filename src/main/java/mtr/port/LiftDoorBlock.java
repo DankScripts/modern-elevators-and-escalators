@@ -3,7 +3,7 @@ package mtr.port;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -47,21 +47,21 @@ public abstract class LiftDoorBlock extends LiftControlBlocks.Device {
         return placementItem.get();
     }
 
-    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+    @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return BlockShapes.horizontalBox(0, 0, 0, 16, 16, 4, state.getValue(LiftTrackBlock.FACING));
     }
 
-    @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+    @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                                      CollisionContext ctx) {
         return level.getBlockEntity(pos) instanceof LiftBlockData data && data.isOpen()
                 ? Shapes.empty() : getShape(state, level, pos, ctx);
     }
 
-    @Override protected VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+    @Override public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return Shapes.empty();
     }
 
-    @Override protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+    @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                                 LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         Direction across = state.getValue(LiftTrackBlock.FACING).getClockWise();
         Direction partner = state.getValue(EscalatorBlocks.SIDE) == EscalatorBlocks.Side.LEFT ? across : across.getOpposite();
@@ -77,33 +77,34 @@ public abstract class LiftDoorBlock extends LiftControlBlocks.Device {
         return LiftControlBlocks.Panel.root(bottom, state);
     }
 
-    @Override public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    @Override public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative()) {
             BlockPos root = root(pos, state);
             if (!root.equals(pos)) level.setBlock(root, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
-        return super.playerWillDestroy(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
     }
 
-    @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+    @Override public InteractionResult use(BlockState state, Level level,
                                                         BlockPos pos, Player player, InteractionHand hand,
                                                         BlockHitResult hit) {
-        if (!LiftControlBlocks.brush(stack)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        ItemStack stack = player.getItemInHand(hand);
+        if (!LiftControlBlocks.brush(stack)) return InteractionResult.PASS;
         if (level instanceof ServerLevel serverLevel) {
             if (!level.mayInteract(player, pos) || !player.mayUseItemAt(pos, hit.getDirection(), stack)) {
                 player.displayClientMessage(Component.translatable("port.mtr.placement_blocked"), true);
-                return ItemInteractionResult.FAIL;
+                return InteractionResult.FAIL;
             }
             try {
                 var cab = LiftWorldData.get(serverLevel).toggleServiceAtDoor(pos);
                 if (cab.isPresent()) {
                     player.displayClientMessage(Component.translatable(cab.get().motion.isOutOfService()
                             ? "port.mtr.emergency_stopped" : "port.mtr.service_restored"), true);
-                    return ItemInteractionResult.CONSUME;
+                    return InteractionResult.CONSUME;
                 }
             } catch (IllegalArgumentException exception) {
                 player.displayClientMessage(Component.translatable("port.mtr.command_rejected", exception.getMessage()), true);
-                return ItemInteractionResult.FAIL;
+                return InteractionResult.FAIL;
             }
             boolean unlocked = !state.getValue(LiftControlBlocks.UNLOCKED);
             BlockPos root = root(pos, state);
@@ -121,12 +122,12 @@ public abstract class LiftDoorBlock extends LiftControlBlocks.Device {
             player.displayClientMessage(Component.translatable(unlocked
                     ? "gui.mtr.psd_apg_door_unlocked" : "gui.mtr.psd_apg_door_locked"), true);
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     public static final class Even extends LiftDoorBlock {
         public Even(Supplier<BlockEntityType<LiftBlockData>> type, Supplier<Item> item) { super(type, item); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(END, LiftTrackBlock.FACING, BlockStateProperties.DOUBLE_BLOCK_HALF,
                     EscalatorBlocks.SIDE, LiftControlBlocks.TEMP, LiftControlBlocks.UNLOCKED);
         }
@@ -134,7 +135,7 @@ public abstract class LiftDoorBlock extends LiftControlBlocks.Device {
 
     public static final class Odd extends LiftDoorBlock {
         public Odd(Supplier<BlockEntityType<LiftBlockData>> type, Supplier<Item> item) { super(type, item); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(END, LiftTrackBlock.FACING, BlockStateProperties.DOUBLE_BLOCK_HALF,
                     EscalatorBlocks.SIDE, LiftControlBlocks.TEMP, LiftControlBlocks.UNLOCKED, LiftControlBlocks.ODD);
         }

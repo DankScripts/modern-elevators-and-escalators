@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 abstract class LiftModelBase {
-    static final ResourceLocation ENCLOSED_TEXTURE = ResourceLocation.fromNamespaceAndPath("mtr", "textures/entity/lift_1_enclosed.png");
+    static final ResourceLocation ENCLOSED_TEXTURE = new ResourceLocation("mtr", "textures/entity/lift_1_enclosed.png");
     enum RenderStage { LIGHTS, ALWAYS_ON_LIGHTS, INTERIOR, INTERIOR_TRANSLUCENT, EXTERIOR, INTERIOR_DOORS, EXTERIOR_DOORS }
 
     public final void renderCab(PoseStack matrices, MultiBufferSource buffers, ResourceLocation texture,
@@ -54,16 +54,22 @@ abstract class LiftModelBase {
         private final VertexConsumer target;
         private final int color;
         private TintedVertices(VertexConsumer target, int color) { this.target = target; this.color = color; }
-        @Override public VertexConsumer addVertex(float x, float y, float z) { target.addVertex(x, y, z); return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) {
-            target.setColor(r * (color >> 16 & 255) / 255, g * (color >> 8 & 255) / 255,
+        @Override public VertexConsumer vertex(double x, double y, double z) { target.vertex(x, y, z); return this; }
+        @Override public VertexConsumer color(int r, int g, int b, int a) {
+            target.color(r * (color >> 16 & 255) / 255, g * (color >> 8 & 255) / 255,
                     b * (color & 255) / 255, a);
             return this;
         }
-        @Override public VertexConsumer setUv(float u, float v) { target.setUv(u, v); return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { target.setUv1(u, v); return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { target.setUv2(u, v); return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { target.setNormal(x, y, z); return this; }
+        @Override public VertexConsumer uv(float u, float v) { target.uv(u, v); return this; }
+        @Override public VertexConsumer overlayCoords(int u, int v) { target.overlayCoords(u, v); return this; }
+        @Override public VertexConsumer uv2(int u, int v) { target.uv2(u, v); return this; }
+        @Override public VertexConsumer normal(float x, float y, float z) { target.normal(x, y, z); return this; }
+        @Override public void endVertex() { target.endVertex(); }
+        @Override public void defaultColor(int r, int g, int b, int a) {
+            target.defaultColor(r * (color >> 16 & 255) / 255, g * (color >> 8 & 255) / 255,
+                    b * (color & 255) / 255, a);
+        }
+        @Override public void unsetDefaultColor() { target.unsetDefaultColor(); }
     }
 
     protected abstract void render(PoseStack matrices, VertexConsumer vertices, RenderStage stage, int light,

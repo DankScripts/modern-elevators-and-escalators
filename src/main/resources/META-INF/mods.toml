@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="mtr"
+version="${mod_version}"
+displayName="Modern Elevators and Escalators"
+authors="Jonathan Ho; unofficial Forge 1.20.1 backport"
+description='''Unofficial Minecraft 1.20.1 Forge backport of Modern Elevators and Escalators, including the features of the NeoForge 1.0.0 build.'''
+logoFile="icon.png"
+
+[[dependencies.mtr]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.mtr]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"

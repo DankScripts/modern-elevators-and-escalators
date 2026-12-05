@@ -92,8 +92,8 @@ public final class LiftRiding {
                 }
                 if (!cab.motion.isMoving()) {
                     cab.riders.put(player.getUUID(), new LiftCab.Rider(
-                            (float) Math.clamp(local.x / width + 0.5, -3, 4),
-                            (float) Math.clamp(local.z / length + 0.5, 0, 1)));
+                            (float) net.minecraft.util.Mth.clamp(local.x / width + 0.5, -3, 4),
+                            (float) net.minecraft.util.Mth.clamp(local.z / length + 0.5, 0, 1)));
                     continue;
                 }
                 if (!state.transporting) beginTransport(state);

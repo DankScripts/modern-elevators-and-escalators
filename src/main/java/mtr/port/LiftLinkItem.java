@@ -2,14 +2,12 @@ package mtr.port;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -32,22 +30,20 @@ public final class LiftLinkItem extends Item {
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (context.getPlayer() == null) return InteractionResult.FAIL;
-        CompoundTag data = context.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag data = context.getItemInHand().getOrCreateTag().copy();
         if (!data.contains("pos")) {
-            CustomData.update(DataComponents.CUSTOM_DATA, context.getItemInHand(), tag -> {
-                tag.putLong("pos", clicked.asLong());
-                tag.putString("mtr_dimension", level.dimension().location().toString());
-            });
+            CompoundTag tag = context.getItemInHand().getOrCreateTag();
+            tag.putLong("pos", clicked.asLong());
+            tag.putString("mtr_dimension", level.dimension().location().toString());
             context.getPlayer().displayClientMessage(Component.translatable(
                     level.getBlockEntity(clicked) instanceof LiftFloorData ? "port.mtr.select_controls" : "port.mtr.select_floor",
                     clicked.toShortString()), true);
             return InteractionResult.CONSUME;
         }
         BlockPos selected = BlockPos.of(data.getLong("pos"));
-        CustomData.update(DataComponents.CUSTOM_DATA, context.getItemInHand(), tag -> {
-            tag.remove("pos");
-            tag.remove("mtr_dimension");
-        });
+        CompoundTag tag = context.getItemInHand().getOrCreateTag();
+        tag.remove("pos");
+        tag.remove("mtr_dimension");
         if (data.contains("mtr_dimension") && !data.getString("mtr_dimension").equals(level.dimension().location().toString())
                 || !level.hasChunkAt(selected) || !level.mayInteract(context.getPlayer(), selected)
                 || !level.mayInteract(context.getPlayer(), clicked)) {
@@ -79,9 +75,9 @@ public final class LiftLinkItem extends Item {
         return InteractionResult.FAIL;
     }
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains("pos")) tooltip.add(Component.translatable("tooltip.mtr.selected_block",
+    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains("pos")) tooltip.add(Component.translatable("tooltip.mtr.selected_block",
                 BlockPos.of(tag.getLong("pos")).toShortString()).withStyle(ChatFormatting.GOLD));
     }
 }

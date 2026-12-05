@@ -6,7 +6,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -83,7 +82,7 @@ public final class LiftControlBlocks {
                     .setValue(UNLOCKED, false));
         }
 
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(LiftTrackBlock.FACING, UNLOCKED);
         }
 
@@ -91,14 +90,15 @@ public final class LiftControlBlocks {
             return defaultBlockState().setValue(LiftTrackBlock.FACING, context.getHorizontalDirection());
         }
 
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
             return BlockShapes.horizontalBox(4, 0, 0, 12, 16, 1, state.getValue(LiftTrackBlock.FACING));
         }
 
-        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+        @Override public InteractionResult use(BlockState state, Level level,
                                                             BlockPos pos, Player player, InteractionHand hand,
                                                             BlockHitResult hit) {
-            if (linker(stack)) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            ItemStack stack = player.getItemInHand(hand);
+            if (linker(stack)) return InteractionResult.PASS;
             if (brush(stack)) {
                 if (!level.isClientSide && hand == InteractionHand.MAIN_HAND) {
                     boolean unlocked = !state.getValue(UNLOCKED);
@@ -106,12 +106,14 @@ public final class LiftControlBlocks {
                     player.displayClientMessage(Component.translatable(unlocked
                             ? "gui.mtr.lift_buttons_unlocked" : "gui.mtr.lift_buttons_locked"), true);
                 }
-                return ItemInteractionResult.sidedSuccess(level.isClientSide);
+                return InteractionResult.sidedSuccess(level.isClientSide);
             }
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if (hand == InteractionHand.MAIN_HAND
+                    && (brush(player.getOffhandItem()) || linker(player.getOffhandItem()))) return InteractionResult.PASS;
+            return useWithoutItem(state, level, pos, player, hit);
         }
 
-        @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+        public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                               Player player, BlockHitResult hit) {
             if (!state.getValue(UNLOCKED)) {
                 if (!level.isClientSide) {
@@ -167,7 +169,7 @@ public final class LiftControlBlocks {
             return state;
         }
 
-        @Override protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+        @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
             Direction across = state.getValue(LiftTrackBlock.FACING).getClockWise();
             Direction partner = state.getValue(EscalatorBlocks.SIDE) == EscalatorBlocks.Side.LEFT ? across : across.getOpposite();
@@ -176,50 +178,49 @@ public final class LiftControlBlocks {
                     ? Blocks.AIR.defaultBlockState() : state;
         }
 
-        @Override public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        @Override public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
             if (!level.isClientSide && player.isCreative()) {
                 BlockPos root = root(pos, state);
                 if (!root.equals(pos)) level.setBlock(root, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
-            return super.playerWillDestroy(level, pos, state, player);
+            super.playerWillDestroy(level, pos, state, player);
         }
 
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             return BlockShapes.horizontalBox(0, 0, 0, 16, 16, flat ? 1 : 4, state.getValue(LiftTrackBlock.FACING));
         }
 
-        @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+        @Override public InteractionResult use(BlockState state, Level level,
                                                             BlockPos pos, Player player, InteractionHand hand,
                                                             BlockHitResult hit) {
-            return linker(stack) ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION
-                    : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
     }
 
     public static final class PanelEven1 extends Panel {
         public PanelEven1(Supplier<BlockEntityType<LiftBlockData>> type) { super(type, false); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(LiftTrackBlock.FACING, EscalatorBlocks.SIDE, LEFT, TEMP);
         }
     }
 
     public static final class PanelOdd1 extends Panel {
         public PanelOdd1(Supplier<BlockEntityType<LiftBlockData>> type) { super(type, false); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(LiftTrackBlock.FACING, EscalatorBlocks.SIDE, ODD);
         }
     }
 
     public static final class PanelEven2 extends Panel {
         public PanelEven2(Supplier<BlockEntityType<LiftBlockData>> type) { super(type, true); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(LiftTrackBlock.FACING, EscalatorBlocks.SIDE);
         }
     }
 
     public static final class PanelOdd2 extends Panel {
         public PanelOdd2(Supplier<BlockEntityType<LiftBlockData>> type) { super(type, true); }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(LiftTrackBlock.FACING, EscalatorBlocks.SIDE, ODD);
         }
     }

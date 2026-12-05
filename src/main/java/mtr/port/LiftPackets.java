@@ -5,16 +5,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -24,25 +24,12 @@ import java.util.function.Consumer;
 
 public final class LiftPackets {
     public enum Action { CONFIGURE, FLOOR, REQUEST, WALK, VR, CLOSE, DOORS }
-    public record State(CompoundTag data) implements CustomPacketPayload {
-        public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_state"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(
-                (buffer, value) -> buffer.writeNbt(value.data), buffer -> new State(readTag(buffer)));
-        @Override public Type<State> type() { return TYPE; }
-    }
-    public record Editor(CompoundTag data) implements CustomPacketPayload {
-        public static final Type<Editor> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_editor"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, Editor> CODEC = StreamCodec.of(
-                (buffer, value) -> buffer.writeNbt(value.data), buffer -> new Editor(readTag(buffer)));
-        @Override public Type<Editor> type() { return TYPE; }
-    }
-    public record Command(Action action, CompoundTag data) implements CustomPacketPayload {
-        public static final Type<Command> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mtr", "lift_command"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, Command> CODEC = StreamCodec.of(
-                (buffer, value) -> { buffer.writeEnum(value.action); buffer.writeNbt(value.data); },
-                buffer -> new Command(buffer.readEnum(Action.class), readTag(buffer)));
-        @Override public Type<Command> type() { return TYPE; }
-    }
+    public record State(CompoundTag data) {}
+    public record Editor(CompoundTag data) {}
+    public record Command(Action action, CompoundTag data) {}
+    private static final String PROTOCOL = "forge-1.20.1-8";
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation("mtr", "lifts"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private record Grant(ServerLevel level, BlockPos pos, Long cabId) {}
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<UUID, Grant> EDITORS = new HashMap<>();
@@ -51,7 +38,7 @@ public final class LiftPackets {
 
     private LiftPackets() {}
 
-    private static CompoundTag readTag(RegistryFriendlyByteBuf buffer) {
+    private static CompoundTag readTag(FriendlyByteBuf buffer) {
         CompoundTag tag = buffer.readNbt();
         if (tag == null) throw new IllegalArgumentException("Missing lift packet data");
         return tag;
@@ -62,35 +49,50 @@ public final class LiftPackets {
         editorHandler = editor;
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("8");
-        registrar.playToClient(State.TYPE, State.CODEC, (payload, context) -> context.enqueueWork(() -> {
+    public static void register() {
+        CHANNEL.messageBuilder(State.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((payload, buffer) -> buffer.writeNbt(payload.data))
+                .decoder(buffer -> new State(readTag(buffer)))
+                .consumerMainThread((payload, context) -> {
             if (stateHandler == null) throw new IllegalStateException("Lift client state handler is not initialized");
             stateHandler.accept(payload.data);
-        }));
-        registrar.playToClient(Editor.TYPE, Editor.CODEC, (payload, context) -> context.enqueueWork(() -> {
+        }).add();
+        CHANNEL.messageBuilder(Editor.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((payload, buffer) -> buffer.writeNbt(payload.data))
+                .decoder(buffer -> new Editor(readTag(buffer)))
+                .consumerMainThread((payload, context) -> {
             if (editorHandler == null) throw new IllegalStateException("Lift client editor handler is not initialized");
             editorHandler.accept(payload.data);
-        }));
-        registrar.playToServer(Command.TYPE, Command.CODEC, (payload, context) -> context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) throw new IllegalStateException("Lift command has no server player");
+        }).add();
+        CHANNEL.messageBuilder(Command.class, 2, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((payload, buffer) -> { buffer.writeEnum(payload.action); buffer.writeNbt(payload.data); })
+                .decoder(buffer -> new Command(buffer.readEnum(Action.class), readTag(buffer)))
+                .consumerMainThread((payload, context) -> {
+            ServerPlayer player = context.get().getSender();
+            if (player == null) throw new IllegalStateException("Lift command has no server player");
             handle(player, payload);
-        }));
+        }).add();
+    }
+
+    public static void sendToServer(Command command) { CHANNEL.sendToServer(command); }
+
+    private static void sendToPlayer(ServerPlayer player, Object packet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }
 
     public static void openCabEditor(ServerPlayer player, LiftCab cab, BlockPos track) {
         EDITORS.put(player.getUUID(), new Grant(player.serverLevel(), track.immutable(), cab.id));
         CompoundTag tag = cab.write(true);
         tag.putString("editor", "cab");
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        sendToPlayer(player, new Editor(tag));
     }
 
     public static void openFloorEditor(ServerPlayer player, LiftFloorData floor) {
         EDITORS.put(player.getUUID(), new Grant(player.serverLevel(), floor.getBlockPos(), null));
-        CompoundTag tag = floor.getUpdateTag(player.registryAccess());
+        CompoundTag tag = floor.getUpdateTag();
         tag.putString("editor", "floor");
         tag.putLong("pos", floor.getBlockPos().asLong());
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        sendToPlayer(player, new Editor(tag));
     }
 
     public static void closeEditor(UUID player) { EDITORS.remove(player); }
@@ -100,7 +102,7 @@ public final class LiftPackets {
         LiftRiding.resetMovement(player);
         var tag = new CompoundTag();
         tag.putString("editor", "movement_reset");
-        PacketDistributor.sendToPlayer(player, new Editor(tag));
+        sendToPlayer(player, new Editor(tag));
     }
 
     public static void synchronize(ServerLevel level, LiftWorldData data) {
@@ -117,7 +119,7 @@ public final class LiftPackets {
                 ListTag floors = new ListTag();
                 for (BlockPos pos : cab.floors()) {
                     if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof LiftFloorData floor) {
-                        CompoundTag metadata = floor.getUpdateTag(level.registryAccess());
+                        CompoundTag metadata = floor.getUpdateTag();
                         metadata.putLong("pos", pos.asLong());
                         metadata.putInt("facing", level.getBlockState(pos).getValue(LiftTrackBlock.FACING).get2DDataValue());
                         floors.add(metadata);
@@ -127,7 +129,7 @@ public final class LiftPackets {
                 entries.add(entry);
             }
             tag.put("lifts", entries);
-            PacketDistributor.sendToPlayer(player, new State(tag));
+            sendToPlayer(player, new State(tag));
         }
     }
 

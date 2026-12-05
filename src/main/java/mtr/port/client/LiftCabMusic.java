@@ -23,8 +23,8 @@ import java.util.Map;
 import java.util.Set;
 
 final class LiftCabMusic extends AbstractTickableSoundInstance {
-    private static final ResourceLocation EVENT = ResourceLocation.fromNamespaceAndPath("mtr", "elevator_music");
-    private static final ResourceLocation TRACK = ResourceLocation.fromNamespaceAndPath("mtr", "sounds/elevator_music.ogg");
+    private static final ResourceLocation EVENT = new ResourceLocation("mtr", "elevator_music");
+    private static final ResourceLocation TRACK = new ResourceLocation("mtr", "sounds/elevator_music.ogg");
     static final int RANGE = 4;
     private static final Map<Long, LiftCabMusic> PLAYING = new HashMap<>();
     private static final Set<Long> MISSING = new HashSet<>();
@@ -54,7 +54,7 @@ final class LiftCabMusic extends AbstractTickableSoundInstance {
         Vec3 source = speaker(cab);
         if (LiftCabCollision.occludes(cab, source, listener)
                 || world.clip(new ClipContext(source, listener, ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE, CollisionContext.empty())).getType() != HitResult.Type.MISS) return 0;
+                        ClipContext.Fluid.NONE, null)).getType() != HitResult.Type.MISS) return 0;
         return (float) (1 - Math.sqrt(LiftCabCollision.bounds(cab).distanceToSqr(listener)) / RANGE);
     }
 

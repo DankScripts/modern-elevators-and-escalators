@@ -45,7 +45,7 @@ final class LiftScreens {
             values = new int[] {c.height(), c.width(), c.depth(), c.offsetX(), c.offsetY(), c.offsetZ()};
         }
 
-        @Override protected void init() {
+        @Override public void init() {
             minus.clear();
             plus.clear();
             for (int index = 0; index < values.length; index++) {
@@ -102,11 +102,11 @@ final class LiftScreens {
             }).bounds(4, 178, 104, 18).build());
             addRenderableWidget(new AbstractSliderButton(4, 198, 180, 18,
                     Component.translatable("port.mtr.music_volume", cab.musicVolume()), cab.musicVolume() / 100.0) {
-                @Override protected void updateMessage() {
+                @Override public void updateMessage() {
                     setMessage(Component.translatable("port.mtr.music_volume", (int) Math.round(value * 100)));
                 }
 
-                @Override protected void applyValue() {
+                @Override public void applyValue() {
                     int percent = (int) Math.round(value * 100);
                     if (percent == cab.musicVolume()) return;
                     cab.setMusicVolume(percent);
@@ -189,7 +189,7 @@ final class LiftScreens {
             super.onClose();
         }
 
-        @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
             graphics.fill(0, 0, 188, height, 0xC0000000);
             for (int index = 0; index < values.length; index++) {
                 String value = index == 0 || index == 3 || index == 5 ? Float.toString(values[index] / 2F) : Integer.toString(values[index]);
@@ -198,6 +198,7 @@ final class LiftScreens {
             graphics.drawString(font, Component.translatable("gui.mtr.name"), 4, 142, 0xFFFFFF);
             graphics.drawString(font, Component.translatable("gui.mtr.color"), 4, 162, 0xFFFFFF);
             graphics.drawString(font, Component.translatable("port.mtr.door_timer"), 112, 183, 0xFFFFFF);
+            super.render(graphics, mouseX, mouseY, partial);
         }
         @Override public void removed() { LiftClient.PREVIEWS.remove(cab.id); }
         @Override public boolean isPauseScreen() { return false; }
@@ -215,7 +216,7 @@ final class LiftScreens {
             ding = data.getBoolean("should_ding");
         }
 
-        @Override protected void init() {
+        @Override public void init() {
             if (number != null) data.putString("floor_number", number.getValue());
             if (description != null) data.putString("floor_description", description.getValue());
             int x = width / 2 - 150;
@@ -248,11 +249,12 @@ final class LiftScreens {
             super.onClose();
         }
 
-        @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-            super.renderBackground(graphics, mouseX, mouseY, partial);
+        @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+            renderBackground(graphics);
             graphics.fill(width / 2 - 158, height / 2 - 94, width / 2 + 158, height / 2 + 62, 0xD0000000);
             graphics.drawString(font, Component.translatable("gui.mtr.lift_floor_number"), width / 2 - 150, height / 2 - 82, 0xFFFFFF);
             graphics.drawString(font, Component.translatable("gui.mtr.lift_floor_description"), width / 2 - 150, height / 2 - 38, 0xFFFFFF);
+            super.render(graphics, mouseX, mouseY, partial);
         }
         @Override public boolean isPauseScreen() { return false; }
     }
@@ -272,7 +274,7 @@ final class LiftScreens {
             this.id = id;
         }
 
-        @Override protected void init() { rebuild(); }
+        @Override public void init() { rebuild(); }
 
         private void rebuild() {
             clearWidgets();
@@ -330,17 +332,18 @@ final class LiftScreens {
             else updateDoorControls(cab);
         }
 
-        @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        @Override public boolean mouseScrolled(double x, double y, double vertical) {
             scroll -= (int) Math.signum(vertical);
             rebuild();
             return true;
         }
 
-        @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-            super.renderBackground(graphics, mouseX, mouseY, partial);
+        @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+            renderBackground(graphics);
             graphics.fill(width / 2 - 158, 20, width / 2 + 158, height - 20, 0xD0000000);
             if (outOfService) graphics.drawCenteredString(font, Component.translatable("port.mtr.out_of_service"),
                     width / 2, 8, 0xFF5555);
+            super.render(graphics, mouseX, mouseY, partial);
         }
         @Override public boolean isPauseScreen() { return false; }
     }

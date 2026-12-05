@@ -4,27 +4,29 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.Registries;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.registries.DeferredRegister;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.Commands;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
 
 @Mod("mtr")
 public final class ModernElevators {
     private static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "mtr");
 
-    public ModernElevators(IEventBus bus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.CLIENT, LiftClientConfig.SPEC);
+    public ModernElevators() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, LiftClientConfig.SPEC);
         LiftRegistries.register(bus);
         TABS.register("escalators_lifts", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.mtr.escalators_lifts"))
@@ -32,17 +34,17 @@ public final class ModernElevators {
                 .displayItems((parameters, output) -> LiftRegistries.ITEMS.getEntries()
                         .forEach(item -> output.accept(item.get()))).build());
         TABS.register(bus);
-        bus.addListener(LiftPackets::register);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::tick);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::logout);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::changedDimension);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::respawn);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::stopped);
-        NeoForge.EVENT_BUS.addListener(ModernElevators::commands);
+        LiftPackets.register();
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::tick);
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::logout);
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::changedDimension);
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::respawn);
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::stopped);
+        MinecraftForge.EVENT_BUS.addListener(ModernElevators::commands);
     }
 
-    private static void tick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) {
+    private static void tick(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) {
             LiftWorldData data = LiftWorldData.get(level);
             data.tick();
             LiftRiding.tick(level, data);

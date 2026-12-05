@@ -20,7 +20,7 @@ public final class LiftQueueTest {
         check(queue.estimateCall(5, true, 20, true) == 15, "Dispatch estimate must include the planned route");
         check(queue.stops().size() == count, "Estimating a hall call must not change its queue");
         queue.requestCall(5, true, 20, false);
-        check(queue.stops().getLast().equals(new LiftQueue.Stop(20, false)),
+        check(queue.stops().get(queue.stops().size() - 1).equals(new LiftQueue.Stop(20, false)),
                 "Opposite-direction call must wait for the return trip");
         LiftQueue restored = new LiftQueue();
         restored.restore(queue.stops());

@@ -1,15 +1,32 @@
-plugins {
-    id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.106'
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net' }
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    }
+    dependencies {
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
 }
 
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+apply plugin: 'org.spongepowered.mixin'
 apply from: 'gradle/port-resources.gradle'
 
 group = 'mtr'
 version = mod_version
-base.archivesName = 'Modern-Elevators-Escalators-1.21.1'
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+base.archivesName = 'Modern-Elevators-Escalators-1.20.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 java.withSourcesJar()
+jarJar.enable()
+
+mixin {
+    add sourceSets.main, 'mtr.refmap.json'
+    config 'mtr.port.mixins.json'
+}
 
 def generatedLiftSource = layout.buildDirectory.dir('generated/liftSource')
 tasks.register('generateLiftGeometry') {
@@ -87,12 +104,14 @@ tasks.named('compileJava') { dependsOn 'generateLiftGeometry' }
 tasks.named('sourcesJar') { dependsOn 'generateLiftGeometry' }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    // Forge 1.20.1 requires transformed game/event classes, not a plain JUnit JVM.
+    enabled = false
+    dependsOn 'runData'
 }
 
 def generatedGameTestResources = layout.buildDirectory.dir('generated/gameTestResources')
 tasks.register('generateGameTestStructure') {
-    def template = generatedGameTestResources.map { it.file('data/mtr/structure/empty15x25x15.nbt') }
+    def template = generatedGameTestResources.map { it.file('data/mtr/structures/empty15x25x15.nbt') }
     outputs.file template
     doLast {
         def target = template.get().asFile
@@ -132,7 +151,7 @@ tasks.register('generateGameTestStructure') {
             out.writeInt(0)
             out.writeByte(3)
             out.writeUTF('DataVersion')
-            out.writeInt(3955)
+            out.writeInt(3465)
             out.writeByte(0)
         }
     }
@@ -150,53 +169,72 @@ repositories {
     mavenCentral()
 }
 
-neoForge {
-    version = neo_version
-    mods {
-        mtr { sourceSet(sourceSets.main) }
-        mtrGameTests {
-            sourceSet(sourceSets.main)
-            sourceSet(sourceSets.test)
-        }
-    }
-    unitTest {
-        enable()
-        testedMod = mods.mtr
-        loadedMods = [mods.mtr]
-    }
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
     runs {
+        configureEach {
+            workingDirectory file('build/run')
+            property 'forge.logging.console.level', 'info'
+            mods {
+                mtr { source sourceSets.main }
+            }
+        }
         client {
-            client()
-            loadedMods = [mods.mtr]
         }
         server {
-            server()
-            programArgument '--nogui'
-            loadedMods = [mods.mtr]
+            args '--nogui'
+        }
+        data {
+            workingDirectory file('build/forgeTests')
+            args '--mod', 'mtr', '--all', '--output', file('build/testData').absolutePath
+            mods {
+                mtr { source sourceSets.test }
+            }
         }
         gameTestServer {
-            type = 'gameTestServer'
-            sourceSet = sourceSets.test
-            loadedMods = [mods.mtrGameTests]
-            gameDirectory = file('build/gameTest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'mtr'
+            workingDirectory file('build/gameTest')
+            property 'forge.enabledGameTestNamespaces', 'mtr'
+            mods {
+                mtr { source sourceSets.test }
+            }
         }
     }
 }
+
+tasks.matching { it.name == 'runData' }.configureEach {
+    dependsOn 'testClasses'
+    minecraftArtifacts.from(configurations.forgeTestLibraries)
+    runtimeClasspathArtifacts.from(configurations.forgeTestLibraries)
+    def latestLog = file('build/forgeTests/logs/latest.log')
+    doFirst {
+        if (latestLog.exists() && !latestLog.delete()) {
+            throw new GradleException('Cannot clear the previous Forge regression log')
+        }
+    }
+    doLast {
+        if (!latestLog.isFile() || !latestLog.getText('UTF-8').contains('All 40 Forge regression tests passed')) {
+            throw new GradleException('The Forge runtime did not complete all forty regression tests')
+        }
+    }
+}
+
+configurations { forgeTestLibraries }
+configurations.testImplementation.extendsFrom(configurations.forgeTestLibraries)
 
 dependencies {
-    jarJar(implementation('org.msgpack:msgpack-core')) {
-        version {
-            strictly '[0.9.0,0.10.0)'
-            prefer '0.9.0'
-        }
+    minecraft "net.minecraftforge:forge:1.20.1-${forge_version}"
+    implementation 'org.msgpack:msgpack-core:0.9.0'
+    minecraftLibrary 'org.msgpack:msgpack-core:0.9.0'
+    jarJar('org.msgpack:msgpack-core:0.9.0') {
+        jarJar.ranged(it, '[0.9.0,0.10.0)')
     }
-    additionalRuntimeClasspath 'org.msgpack:msgpack-core:0.9.0'
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    forgeTestLibraries 'org.junit.jupiter:junit-jupiter:5.11.4'
+    forgeTestLibraries 'org.junit.jupiter:junit-jupiter-engine:5.11.4'
+    forgeTestLibraries 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
-tasks.named('runGameTestServer') {
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     def latestLog = file('build/gameTest/logs/latest.log')
     doFirst {
         if (latestLog.exists() && !latestLog.delete()) {
@@ -216,7 +254,7 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('processResources', ProcessResources) {
     inputs.property('mod_version', project.version)
-    filesMatching('META-INF/neoforge.mods.toml') {
+    filesMatching('META-INF/mods.toml') {
         expand(mod_version: project.version)
     }
 }
@@ -225,10 +263,21 @@ tasks.named('jar', Jar) {
     from('LICENSE')
     manifest {
         attributes('Implementation-Version': project.version,
-                'Implementation-Title': 'Modern Elevators and Escalators - unofficial NeoForge port')
+                'Implementation-Title': 'Modern Elevators and Escalators - unofficial Forge 1.20.1 backport',
+                'MixinConfigs': 'mtr.port.mixins.json')
     }
 
 }
+
+tasks.named('jarJar') {
+    from('LICENSE')
+    dependsOn 'verifyPortEntrypoint', 'verifyPortData', 'verifyOriginalResources', 'verifyPortModelTextures'
+    archiveClassifier = ''
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    finalizedBy 'reobfJarJar'
+}
+tasks.named('jar') { archiveClassifier = 'slim' }
+tasks.named('build') { dependsOn 'jarJar' }
 
 tasks.register('importOriginal') {
         doLast {

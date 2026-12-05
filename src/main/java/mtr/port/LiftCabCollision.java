@@ -6,6 +6,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.EntityGetter;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class LiftCabCollision {
     private static Function<Level, Collection<LiftCab>> clientCabs = level -> List.of();
@@ -23,6 +26,24 @@ public final class LiftCabCollision {
 
     public static void clientCabs(Function<Level, Collection<LiftCab>> provider) {
         clientCabs = provider;
+    }
+
+    public static List<VoxelShape> entityCollisions(Level level, Entity entity, AABB bounds) {
+        return append(level, entity, bounds, new WorldEntities(level).getEntityCollisions(entity, bounds));
+    }
+
+    // Keep the native interface-default call outside Mixin's superclass rebinding.
+    private record WorldEntities(Level level) implements EntityGetter {
+        @Override public List<Entity> getEntities(Entity entity, AABB bounds, Predicate<? super Entity> predicate) {
+            return level.getEntities(entity, bounds, predicate);
+        }
+
+        @Override public <T extends Entity> List<T> getEntities(EntityTypeTest<Entity, T> type, AABB bounds,
+                                                               Predicate<? super T> predicate) {
+            return level.getEntities(type, bounds, predicate);
+        }
+
+        @Override public List<? extends Player> players() { return level.players(); }
     }
 
     public static List<VoxelShape> append(Level level, Entity entity, AABB bounds, List<VoxelShape> original) {

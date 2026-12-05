@@ -1,7 +1,7 @@
 package mtr.port;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.Block;
@@ -45,22 +45,22 @@ public final class LiftFloorData extends BlockEntity {
         }
     }
 
-    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
         floorNumber = tag.getString("floor_number");
         floorDescription = tag.getString("floor_description");
         shouldDing = tag.getBoolean("should_ding");
     }
 
-    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    @Override public void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putString("floor_number", floorNumber);
         tag.putString("floor_description", floorDescription);
         tag.putBoolean("should_ding", shouldDing);
     }
 
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    @Override public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {

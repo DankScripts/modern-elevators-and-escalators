@@ -2,7 +2,8 @@
   "required": true,
   "minVersion": "0.8",
   "package": "mtr.port.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "mtr.refmap.json",
   "mixins": ["ServerPlayerAccess", "CabCollisionMixin", "CabSupportMixin", "EscalatorMovementMixin"],
   "injectors": {"defaultRequire": 1}
 }

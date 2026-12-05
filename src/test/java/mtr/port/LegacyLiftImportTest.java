@@ -105,7 +105,7 @@ public final class LegacyLiftImportTest {
         envelope.putInt("DataVersion", 3120);
         Path file = world.resolve("DIM-1").resolve("data").resolve("mtr_train_data.dat");
         Files.createDirectories(file.getParent());
-        NbtIo.writeCompressed(envelope, file);
+        NbtIo.writeCompressed(envelope, file.toFile());
         return file;
     }
 

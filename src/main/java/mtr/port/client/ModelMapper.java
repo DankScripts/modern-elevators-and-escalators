@@ -61,6 +61,6 @@ final class ModelMapper {
                 int light, int overlay) {
         baked.setPos(x, y, z);
         baked.yRot = rotateY;
-        baked.render(matrices, vertices, light, overlay, 0xFFFFFFFF);
+        baked.render(matrices, vertices, light, overlay);
     }
 }

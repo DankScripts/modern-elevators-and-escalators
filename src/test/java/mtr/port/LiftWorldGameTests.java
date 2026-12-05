@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.context.UseOnContext;
@@ -18,9 +17,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 @GameTestHolder("mtr")
 @PrefixGameTestTemplate(false)
@@ -33,8 +32,7 @@ public final class LiftWorldGameTests {
         makeColumn(level, bottom, bottom.above(12));
         var cab = data.refresh(bottom);
         var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
-                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 45), "LiftParkedPhysicsTest"),
-                net.minecraft.server.level.ClientInformation.createDefault());
+                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 45), "LiftParkedPhysicsTest"));
         player.connection = FakePlayerFactory.getMinecraft(level).connection;
         level.addNewPlayer(player);
         try {
@@ -152,11 +150,9 @@ public final class LiftWorldGameTests {
         makeColumn(level, bottom, bottom.above(12));
         var cab = data.refresh(bottom);
         var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
-                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 43), "LiftMovementTest"),
-                net.minecraft.server.level.ClientInformation.createDefault());
+                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 43), "LiftMovementTest"));
         var client = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
-                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 44), "LiftClientStateTest"),
-                net.minecraft.server.level.ClientInformation.createDefault());
+                new com.mojang.authlib.GameProfile(new java.util.UUID(0, 44), "LiftClientStateTest"));
         player.connection = FakePlayerFactory.getMinecraft(level).connection;
         client.connection = player.connection;
         level.addNewPlayer(player);
@@ -226,38 +222,45 @@ public final class LiftWorldGameTests {
     public static void craftsEveryRegisteredItemWithResolvedSurvivalIngredients(GameTestHelper helper) {
         var level = helper.getLevel();
         var recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
-                .filter(holder -> holder.id().getNamespace().equals("mtr")).toList();
+                .filter(holder -> holder.getId().getNamespace().equals("mtr")).toList();
         helper.assertTrue(recipes.size() == 16, "Not all original crafting recipes loaded");
         var obtainable = new java.util.HashSet<net.minecraft.world.item.Item>();
         BuiltInRegistries.ITEM.forEach(item -> {
             if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("mtr")) obtainable.add(item);
         });
         for (var holder : recipes) {
-            var recipe = holder.value();
+            var recipe = holder;
             var stacks = new java.util.ArrayList<ItemStack>();
             for (var ingredient : recipe.getIngredients()) {
-                helper.assertTrue(ingredient.isEmpty() || !ingredient.hasNoItems(),
-                        "Unresolved ingredient/tag in " + holder.id());
+                helper.assertTrue(ingredient.isEmpty() || ingredient.getItems().length > 0,
+                        "Unresolved ingredient/tag in " + holder.getId());
                 stacks.add(ingredient.isEmpty() ? ItemStack.EMPTY : ingredient.getItems()[0].copyWithCount(1));
             }
             int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
             int height = recipe instanceof ShapedRecipe shaped ? shaped.getHeight() : 3;
             while (stacks.size() < width * height) stacks.add(ItemStack.EMPTY);
-            var input = CraftingInput.of(width, height, stacks);
+            var input = new net.minecraft.world.inventory.TransientCraftingContainer(
+                    new net.minecraft.world.inventory.AbstractContainerMenu(null, -1) {
+                        @Override public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int slot) {
+                            return ItemStack.EMPTY;
+                        }
+                        @Override public boolean stillValid(net.minecraft.world.entity.player.Player player) { return true; }
+                    }, width, height);
+            for (int slot = 0; slot < stacks.size(); slot++) input.setItem(slot, stacks.get(slot));
             var matches = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level);
-            helper.assertTrue(matches.stream().anyMatch(match -> match.id().equals(holder.id())),
-                    "Crafting grid does not match " + holder.id());
+            helper.assertTrue(matches.stream().anyMatch(match -> match.getId().equals(holder.getId())),
+                    "Crafting grid does not match " + holder.getId());
             helper.assertTrue(ItemStack.matches(recipe.getResultItem(level.registryAccess()),
                             recipe.assemble(input, level.registryAccess())),
-                    "Crafted output/count differs for " + holder.id());
+                    "Crafted output/count differs for " + holder.getId());
         }
         boolean changed;
         do {
             changed = false;
             for (var holder : recipes) {
-                if (holder.value().getIngredients().stream().allMatch(ingredient -> ingredient.isEmpty()
+                if (holder.getIngredients().stream().allMatch(ingredient -> ingredient.isEmpty()
                         || java.util.Arrays.stream(ingredient.getItems()).anyMatch(stack -> obtainable.contains(stack.getItem())))) {
-                    changed |= obtainable.add(holder.value().getResultItem(level.registryAccess()).getItem());
+                    changed |= obtainable.add(holder.getResultItem(level.registryAccess()).getItem());
                 }
             }
         } while (changed);
@@ -339,7 +342,7 @@ public final class LiftWorldGameTests {
         helper.assertTrue(ticks < 1500, "Lift failed to reach its landing");
         helper.assertTrue(top.getY() == cab.motion.position(), "Lift did not stop exactly at its landing");
         helper.assertTrue(!((LiftBlockData) level.getBlockEntity(door)).isOpen(), "Departed landing door remained open");
-        var saved = data.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+        var saved = data.save(new net.minecraft.nbt.CompoundTag());
         LiftCab restored = LiftCab.read(saved.getList("lifts", net.minecraft.nbt.Tag.TAG_COMPOUND).stream()
                 .map(value -> (net.minecraft.nbt.CompoundTag) value)
                 .filter(value -> value.getLong("id") == cab.id).findFirst().orElseThrow(), false);
@@ -359,7 +362,7 @@ public final class LiftWorldGameTests {
         level.setBlock(station, LiftRegistries.BUTTONS.get().defaultBlockState(), Block.UPDATE_ALL);
         ((LiftBlockData) level.getBlockEntity(station)).registerFloor(top, true);
         var messages = new java.util.ArrayList<net.minecraft.network.chat.Component>();
-        var player = new net.neoforged.neoforge.common.util.FakePlayer(level,
+        var player = new net.minecraftforge.common.util.FakePlayer(level,
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "LiftCallTest")) {
             @Override public void displayClientMessage(net.minecraft.network.chat.Component message, boolean actionBar) {
                 messages.add(message);
@@ -512,8 +515,7 @@ public final class LiftWorldGameTests {
             makeColumn(level, bottom, bottom.above(12));
             LiftCab cab = data.refresh(bottom);
             var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
-                    new com.mojang.authlib.GameProfile(new java.util.UUID(0, 42), "LiftGameTest"),
-                    net.minecraft.server.level.ClientInformation.createDefault());
+                    new com.mojang.authlib.GameProfile(new java.util.UUID(0, 42), "LiftGameTest"));
             player.connection = FakePlayerFactory.getMinecraft(level).connection;
             player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
             player.setNoGravity(false);
@@ -694,7 +696,7 @@ public final class LiftWorldGameTests {
                         new BlockHitResult(Vec3.atCenterOf(bottom), Direction.SOUTH, bottom, false)).consumesAction(),
                         "Offhand brush did not open the floor editor");
                 var floor = (LiftFloorData) level.getBlockEntity(bottom);
-                var edit = floor.getUpdateTag(level.registryAccess());
+                var edit = floor.getUpdateTag();
                 edit.putLong("pos", bottom.asLong());
                 edit.putString("floor_number", "B2");
                 edit.putString("floor_description", "Offhand floor");
@@ -777,7 +779,8 @@ public final class LiftWorldGameTests {
             oldProperties.putString("direction", "true");
             oldState.put("Properties", oldProperties);
             var loaded = net.minecraft.world.level.block.state.BlockState.CODEC
-                    .parse(net.minecraft.nbt.NbtOps.INSTANCE, oldState).getOrThrow();
+                    .parse(net.minecraft.nbt.NbtOps.INSTANCE, oldState).getOrThrow(false,
+                            message -> { throw new AssertionError(message); });
             helper.assertTrue(loaded.getValue(EscalatorBlocks.STATUS) && loaded.getValue(EscalatorBlocks.DIRECTION),
                     "Original escalator state lost its running direction on load");
             player.setPos(Vec3.atCenterOf(origin));
@@ -880,7 +883,7 @@ public final class LiftWorldGameTests {
         for (int[] size : sizes) {
             for (boolean doubleSided : new boolean[] {false, true}) {
                 String name = "lift_" + size[0] + "_" + size[1] + (doubleSided ? "_double_sided" : "");
-                var key = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mtr", name);
+                var key = new net.minecraft.resources.ResourceLocation("mtr", name);
                 var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(key);
                 var original = type.create(level);
                 helper.assertTrue(original instanceof LegacyLiftEntity, "Missing legacy entity " + name);
@@ -905,7 +908,7 @@ public final class LiftWorldGameTests {
                                 && config.doubleSided() == doubleSided && config.offsetX() == 1
                                 && config.offsetZ() == 1 && config.facing() == Direction.fromYRot(-90),
                         "Legacy lift converted with incorrect geometry or facing: " + name);
-                var saved = data.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+                var saved = data.save(new net.minecraft.nbt.CompoundTag());
                 var savedCab = saved.getList("lifts", net.minecraft.nbt.Tag.TAG_COMPOUND).stream()
                         .map(value -> (net.minecraft.nbt.CompoundTag) value)
                         .filter(value -> value.getLong("id") == cab.id).findFirst().orElseThrow();
@@ -918,7 +921,7 @@ public final class LiftWorldGameTests {
             }
         }
         var unresolvedType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mtr", "lift_2_2"));
+                new net.minecraft.resources.ResourceLocation("mtr", "lift_2_2"));
         var unresolved = unresolvedType.create(level);
         helper.assertTrue(unresolved instanceof LegacyLiftEntity, "Missing unresolved legacy lift fixture");
         unresolved.setPos(bottom.getX() + 0.5, bottom.getY(), bottom.getZ() + 0.5);

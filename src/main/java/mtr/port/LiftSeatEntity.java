@@ -42,14 +42,14 @@ public final class LiftSeatEntity extends Entity {
         if (player != null && !hasPassenger(player)) setPos(player.position());
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(PLAYER, Optional.empty());
+    @Override public void defineSynchedData() {
+        entityData.define(PLAYER, Optional.empty());
     }
 
-    @Override protected void positionRider(Entity passenger, MoveFunction move) {
+    @Override public void positionRider(Entity passenger, MoveFunction move) {
         if (hasPassenger(passenger)) move.accept(passenger, getX(), getY(), getZ());
     }
 
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {}
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
+    @Override public void readAdditionalSaveData(CompoundTag tag) {}
+    @Override public void addAdditionalSaveData(CompoundTag tag) {}
 }

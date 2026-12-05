@@ -1,16 +1,16 @@
 package mtr.port;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class LiftClientConfig {
-    public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.IntValue RENDER_DISTANCE;
-    public static final ModConfigSpec.IntValue TEXTURE_RESOLUTION;
-    public static final ModConfigSpec.BooleanValue USE_MTR_FONT;
-    public static final ModConfigSpec.IntValue RENDER_DISTANCE_RATIO;
+    public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.IntValue RENDER_DISTANCE;
+    public static final ForgeConfigSpec.IntValue TEXTURE_RESOLUTION;
+    public static final ForgeConfigSpec.BooleanValue USE_MTR_FONT;
+    public static final ForgeConfigSpec.IntValue RENDER_DISTANCE_RATIO;
 
     static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         RENDER_DISTANCE = builder.comment("0 follows Minecraft's view distance, matching the original mod.")
                 .defineInRange("renderDistanceChunks", 0, 0, 64);
         RENDER_DISTANCE_RATIO = builder.defineInRange("trainRenderDistanceRatio", 7, 0, 15);

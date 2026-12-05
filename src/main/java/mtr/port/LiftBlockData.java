@@ -1,7 +1,7 @@
 package mtr.port;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.Mth;
@@ -95,8 +95,8 @@ public final class LiftBlockData extends BlockEntity {
         }
     }
 
-    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
         tracks.clear();
         if (kind == Kind.BUTTONS) {
             for (long pos : tag.getLongArray("track_floor_pos")) tracks.add(BlockPos.of(pos));
@@ -108,8 +108,8 @@ public final class LiftBlockData extends BlockEntity {
         converted = tag.getBoolean("converted");
     }
 
-    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    @Override public void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         if (kind == Kind.BUTTONS) tag.putLongArray("track_floor_pos", tracks.stream().mapToLong(BlockPos::asLong).toArray());
         else if (kind == Kind.PANEL) {
             tag.putLong("track_floor_pos", tracks.isEmpty() ? 0 : tracks.iterator().next().asLong());
@@ -120,8 +120,8 @@ public final class LiftBlockData extends BlockEntity {
         tag.putBoolean("converted", converted);
     }
 
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    @Override public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {

@@ -60,7 +60,7 @@ public final class LegacyLiftImport {
         if (attributes == null) return;
         if (!attributes.isRegularFile()) throw new IOException("Original lift SavedData is not a regular file: " + file);
         try {
-            CompoundTag envelope = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+            CompoundTag envelope = NbtIo.readCompressed(file.toFile());
             if (!envelope.contains("data", Tag.TAG_COMPOUND)) {
                 throw new IOException("Missing SavedData compound");
             }

@@ -1,12 +1,50 @@
-The authoritative feature and asset baseline is the user's Forge 1.19.2
-Modern Elevators and Escalators 3.1.6 JAR identified in baseline.json.
-Jonathan Ho's MIT license is preserved in the project root and reference tree.
-
+CURRENT TARGET: Minecraft 1.20.1, Forge 47.4.28+ within 47.x, Java 17.
 The 1.0.1 release increases riding speed and smooths grounded movement
 on escalator slopes, including descending, without overriding jumps or flight.
 Native world tests compare uphill travel with normal walking and exercise both
 directions, all facings, three rider lanes, obstacles, jumping, and stepping off.
 Multiplayer feel still requires testing.
+This is a separate backport of the accepted NeoForge 1.0.0 implementation;
+the NeoForge project and installed games/worlds are not modified.
+The output name includes the version from gradle.properties.
+
+Build and validate with Java 17 (or a Gradle JVM with a Java 17 toolchain):
+    gradlew.bat check runGameTestServer jarJar --no-daemon --console=plain
+The jarJar task bundles MessagePack 0.9.0, includes the original MIT license
+and reobfuscates the distributable. The -slim JAR is not the distributable.
+check runs the 40 existing JUnit regressions inside Forge's headless data
+runtime, so registry/event classes receive their required transformations.
+runGameTestServer separately requires all 11 native world tests to complete.
+JUnit and world-test code are excluded from the production JAR.
+
+Forge networking uses a direction-locked SimpleChannel and a loader-specific
+protocol version, preserving the original command validation and editor grants.
+Item selection uses 1.20.1 item NBT, block interactions use Forge's hand-aware
+use method, and saved data/block entities retain the same cabin data fields.
+Recipe/loot/tag paths and recipe result.item syntax remain in 1.20.1 format.
+Rendering uses the native 1.20.1 vertex API with explicit vertex completion;
+screen backgrounds and labels render before widgets. All cabin geometry,
+independent wall/door styles, door interpolation and proximity/occluded music
+features are retained.
+The Level collision override delegates native entity collision queries through
+EntityGetter outside Mixin's superclass-call rebinding, then appends stationary
+cabin shapes. Vanilla movement/jumping and floating checks remain native.
+Forge snapshot rollback explicitly forces restoration without neighbor
+notifications, because its default restore rejects changed block states.
+Neither world downgrades from 1.21.1 nor mixed-loader multiplayer are supported.
+Graphical/audio acceptance and third-party modpack compatibility still require
+testing in a Forge 1.20.1 client. Historical NeoForge development notes follow.
+
+Validated 1.0.0 backport: all 40 Forge-runtime regressions and all 11 required
+world GameTests passed. The packaged JAR contains 84 Java 17 classes, all
+16 crafting recipes, music, both licenses and the required mixin refmap.
+All 1,198 imported resources are preserved in source; all 58 data files and
+73 active models passed their existing integrity checks. No test classes or
+JUnit dependencies are packaged. No files in the NeoForge project were changed.
+
+The authoritative feature and asset baseline is the user's Forge 1.19.2
+Modern Elevators and Escalators 3.1.6 JAR identified in baseline.json.
+Jonathan Ho's MIT license is preserved in the project root and reference tree.
 
 3.1.6/ is historical reference source at upstream commit
 62179bf4dbbf0787f470eaa6858f9553da19f8c5, whose gradle.properties says 3.1.6.
