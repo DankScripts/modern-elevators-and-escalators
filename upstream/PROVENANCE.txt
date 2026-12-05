@@ -1,0 +1,342 @@
+The authoritative feature and asset baseline is the user's Forge 1.19.2
+Modern Elevators and Escalators 3.1.6 JAR identified in baseline.json.
+Jonathan Ho's MIT license is preserved in the project root and reference tree.
+
+The 1.0.1 release increases riding speed and smooths grounded movement
+on escalator slopes, including descending, without overriding jumps or flight.
+Native world tests compare uphill travel with normal walking and exercise both
+directions, all facings, three rider lanes, obstacles, jumping, and stepping off.
+Multiplayer feel still requires testing.
+
+3.1.6/ is historical reference source at upstream commit
+62179bf4dbbf0787f470eaa6858f9553da19f8c5, whose gradle.properties says 3.1.6.
+It is not a byte-for-byte source match for the supplied release. In particular,
+this source separates lift registrations into MTRLifts, whereas the supplied
+JAR registers them in MTR before the LIFTS_ONLY branch and also registers seat.
+Do not infer the release's active registrations from the reference MTR source.
+
+original-registrations.javap.txt records the supplied JAR's active registration
+bytecode, before its LIFTS_ONLY branch. To regenerate it, use Java 21 and:
+gradlew captureOriginalBytecode -PoriginalJar=<path-to-original-jar>
+The capture task rejects JARs whose SHA-256 differs from baseline.json.
+captureOriginalFeatures derives features.json from that bytecode.
+This inventory documents the original, not implementation completion.
+
+All 1,198 imported resource files remain unchanged under src/main/resources.
+The build generates the 1.21 datapack paths and recipe result syntax separately.
+Tag references to disabled railway registrations are retained as optional
+entries, not removed or replaced with invented blocks or items.
+The generated English language file adds port feedback without modifying the
+original language resource. generateLiftGeometry adapts the preserved lift
+model source to native model classes, with the door surface corrections below.
+check verifies resource preservation, data migration, and implemented behavior.
+Passing check does not certify full feature parity or a playable port.
+runGameTestServer runs eleven real-world lift tests with a generated, test-only
+structure under build/gameTest, never against an installed game or user world.
+It requires the completion log to confirm all eleven tests passed; a successful
+Java exit before test registration is not accepted as a successful test run.
+Native SavedData imports original split MessagePack lift files and legacy
+raw_message_pack lift arrays once per dimension. Split records supersede old
+NBT snapshots; existing native lifts are never overwritten. Original lifts
+and unrelated railway files are never written or deleted. An invalid import
+fails explicitly before any imported lifts are committed.
+MessagePack core 0.9.0 is an Apache-2.0 dependency bundled through NeoForge's
+Jar-in-Jar mechanism and added explicitly to development runtime classpaths.
+ModernElevators is the production NeoForge entrypoint. Native runtime code
+handles server ticking, authorized editors, cab snapshots, boarding, walking,
+Shift dismount, flight/gravity restoration, and optional Vivecraft seat riding.
+Client rendering retains the original cab and door geometry, buttons, linked
+landing displays, arrow textures, scrolling text, and bundled Latin/CJK fonts.
+Native screens expose cab dimensions, offsets, facing, sidedness, floor labels,
+descriptions, ding controls, and queued floor selection. Cab tint and opaque
+style are explicit visual extensions; default cabins retain their original look.
+Screen panels and labels are drawn in the native renderBackground phase, before
+widgets. The cab editor intentionally skips world blur for a clear live preview;
+other lift screens apply vanilla background effects before drawing their labels.
+Compact rotation labels fit the editor's two-column button row.
+The block atlas explicitly includes the original sign/circle texture used by
+lift panels. verifyPortModelTextures walks active block/item model references,
+including parents and item overrides, checking texture files and atlas coverage.
+The original release omits the door_not_in_use sign requested by its door
+renderer. generatePortDoorSign supplements it from the preserved MIT-licensed
+reference resource tree without modifying the imported resource baseline.
+It preserves the original red cross and sign outline, replacing the Chinese
+labels with Russian while retaining English, with English first and Russian
+second in both label pairs. The warning reads "OUT OF SERVICE"
+and "Doors disabled", without the original next-door instruction. It still only
+appears when that landing door assembly is disabled; it does not indicate that
+the whole cab is offline. Text is rasterized with the bundled
+Noto Sans font, with explicit Cyrillic glyph coverage and label-width checks.
+Door leaves and zero-depth warning signs use the original backface-culled
+cutout rendering so reverse sign faces cannot overlap and scramble their text.
+A renderer regression covers both door variants, both sides, both halves
+(including the bottom sill) and all facings.
+Client geometry tests decode the static device textures and all four dynamic
+door-leaf texture variants, so a missing renderer-only asset fails validation.
+Cab lights and interior use backface-culled cutout rendering, and the default
+exterior uses culled translucent rendering. This preserves the original
+model's single-sided floor/door planes instead of drawing coplanar reverse
+faces with competing UVs; the optional opaque exterior remains unchanged.
+Connector/remover selected-state item predicates use native custom data.
+The right-click integration test covers every panel section, both link orders,
+link removal, call stations, and survival/creative interaction dispatch.
+OriginalRegistryCoverageTest compares the actual bootstrapped Minecraft registry
+ID sets with the supplied JAR inventory: blocks, items, block entities and entities.
+The inventory is copied to test-only resources, not included in production output.
+World tests save, load and convert each of the ten registered legacy cab types,
+including multiple passengers, both sidedness options, geometry and facing.
+Legacy retry/discard behavior follows the original JAR; preserving its behavior
+does not certify importing an arbitrary historical world.
+Panel link NBT now distinguishes a valid origin landing from no landing while
+retaining compatibility with nonzero legacy links. Door visual progress advances
+on client ticks and rendering only interpolates, independently of frame rate.
+Device-face geometry tests compare every panel style and button display against
+the original model faces in all four horizontal orientations. Overlays retain
+the original 0.05-pixel clearance, with a second layer over panel decorations.
+Floor-number text is drawn ahead of its background and supports original pipe-
+separated multilingual rows. Layout tests check row separation, bounds and depth.
+World tests also exercise actual offhand brush/refresher interactions, editor
+updates and no-tool rejection, brush direction/motion cycling and entity movement
+on running and stopped escalator steps, including slope/transition fixtures in all
+four facings. A separate placement sequence uses real item right-clicks to build
+both landings and all three slope/transition shapes in every facing, checking
+both lanes and upper side blocks without normalizing their orientation states.
+Legacy escalator states without the status property retain the
+original running default. Negative-Y button hover uses the
+block-local hit height, and link visualization recognizes tools in either hand.
+These checks do not execute the GPU renderer, verify screen readability in game,
+or substitute for the requested full tutorial reproduction in a graphical client.
+Real multiplayer latency and real legacy-world migration still require further
+integration testing; registry and resource
+preservation checks alone do not verify those scenarios.
+processResources tracks mod_version as an explicit input so an incremental
+candidate rebuild cannot retain the previous version in neoforge.mods.toml.
+Client settings retain the original texture-resolution and render-ratio ranges.
+generatePortFont replaces the removed legacy_unicode provider with a native
+Minecraft default-font reference in generated output, retaining the original
+font JSON and both bundled TrueType fonts unchanged.
+Port.7 intentionally extends the original door-brush behavior. For doors that
+match an existing cab's landing geometry, a brush click toggles that entire cab
+between service and emergency stop. An unassociated door retains the original
+setup toggle. Emergency stop immediately holds the exact position, closes
+doors, blocks new hall/cabin requests, and retains the suspended route.
+All associated front/rear landing doors follow the override, including doors
+whose chunks load later. Existing cabs retain their old individual door states
+until the first whole-cab toggle. Using the brush again restores service and
+resumes the suspended route; an idle cab reopens only at a served landing.
+Stopped position, queued route, rider offsets and service state survive disk
+saving and client synchronization without snapping the cab to a landing.
+Cabin lights and interior switch to dim red without tinting the exterior;
+this is a cabin-rendering effect, not dynamic red light emitted into the world.
+The floor menu disables requests while stopped, and rider membership stays aboard.
+As of dev.17, stationary cabins release VR seats and restore normal physics.
+The refresher now rescans landing tracks without replacing an existing cab's
+saved dimensions, offsets, facing, sidedness, style, name, color or music state.
+The cabin editor has a persisted music on/off button (off by default), with
+compact rows so the new option and Done still fit a 240-pixel GUI height.
+Typed command protocol version 8 requires matching client and server builds.
+Cabin music is a streamed, local looping sound from an enabled in-service cab.
+Originally rider-only, dev.19 added native positional proximity attenuation;
+dev.20 replaces it with a four-block cabin-edge fade and wall/door occlusion.
+It stops outside audible range, on disabling music, emergency stop, dimension
+change and resource reload.
+The user-supplied Downloads/elevator_music.ogg was an Ogg Opus stereo file.
+With permission, FFmpeg converted a copy to mono 48 kHz Ogg Vorbis, quality 5,
+at assets/mtr/sounds/elevator_music.ogg under src/main/resources; the original
+Downloads file was left unchanged. FFprobe verifies the codec, sample rate,
+one channel and 131.5135-second duration; a full decode completes without errors.
+The build now bundles that converted file and its streaming music event.
+The supplied music is not covered by the original mod's MIT license.
+For the 1.0.0 Beta CurseForge upload, the project owner explicitly confirmed
+permission to redistribute the music as well as permission from the original
+mod creator. This does not relicense the track under MIT.
+If a resource pack removes the track, enabling music reports an explicit
+client message and log warning rather than pretending playback works.
+Tests cover immediate stopping, refused calls, route restoration, exact stopped
+save/load, brush interactions at multiple landings, both door halves/sides,
+rear doors, unaffected neighboring cabs, rider retention, red light vertices,
+music eligibility, and reopening the real refresher without losing settings.
+Audible looping and the new UI/lighting still need client verification.
+Port.9 replaces the original always-open idle door cycle with arrival opening,
+a fully-open dwell, automatic closing and closed idle parking. Same-floor hall
+and cabin requests reopen the doors or restart the dwell, including reversing
+an in-progress close. The default fully-open dwell is five seconds; the
+refresher menu accepts a per-cab timer from 3 to 20 seconds, saved alongside
+the other cabin settings and validated server-side. Opening/closing retain
+the original 24-tick visible travel; elapsed dwell is synchronized with motion.
+Tests check exact 3/5/8/10/20-second thresholds, closed idle parking, repeated
+calls, real landing-door reopening from the wall station, saved timer settings
+and invalid timer rejection. This is an intentional change from original timing.
+No installed game, user world, or GitHub repository is modified by this build.
+Automated validation is separate from the user's required in-game confirmation.
+Port.10 adds a per-cab music volume slider from 0 to 100 percent in the refresher.
+The default 35 percent preserves prior loudness for existing saves. Volume is
+persisted, synchronized, validated server-side and applied to an already playing
+loop without restarting it; zero mutes playback. Minecraft's Jukebox/Note Blocks
+and master volume controls still apply. The compact editor fits a 240-pixel GUI.
+Locked call buttons now explain that the brush unlocks them instead of silently
+ignoring clicks. Original default locking and brush toggle behavior is retained.
+Port.11 suppresses the vanilla selection-outline boxes only on elevator door
+blocks, for both door widths and all assembly sections. Picking, collision,
+brush interaction and every other block's selection outline remain unchanged.
+Version 1.0.0-dev.12 starts the new project's development version sequence while
+retaining the upstream author, license and resource provenance. The existing
+in-cabin floor menu (Z by default, rebindable) now includes Open doors and Close
+doors buttons. Opening reverses an in-progress close and restarts the configured
+fully-open dwell; closing retains the normal animation and queued stops.
+The menu closes after either button so the passenger can immediately walk out.
+Controls are available only to riders of an in-service cab stopped exactly at
+one of its served landings, with the same checks enforced on the server.
+They cannot open a moving cab, open between floors or override emergency stop.
+No new physical cabin panel is introduced; the riding hint now advertises both
+floor selection and door controls. Client and server must use matching builds.
+Version 1.0.0-dev.13 makes the existing opaque style genuinely Enclosed: a
+generated cabin texture composites the original transparent regions onto gray
+metal, used for both interior and exterior surfaces. Original opaque artwork,
+model geometry, light textures, default transparent appearance and saved style
+values are preserved. The enclosed option is selected in the refresher.
+Cabin door rendering now interpolates previous/current authoritative positions
+at frame time, as cabin position already did, rather than drawing tick steps.
+Landing visuals advance one unit per tick instead of 0.95, matching the original
+24-tick server travel without accumulating extra animation lag. Server timing,
+door collision, calls, music, inside controls and emergency gating are unchanged.
+Graphical smoothness and enclosed appearance still require in-game confirmation.
+Dev.14 adds a one-texture-pixel meeting-edge stripe to each enclosed door leaf,
+on both cabin faces. Only these four UV strips override original opaque artwork;
+all other opaque pixels and all imported source resources remain unchanged.
+Generated cabin geometry assigns overlapping jamb and leaf faces to one render
+layer each. Header depth is partitioned rather than overlapped, and opening sill
+and ceiling planes no longer overlap the jambs or exterior reverse faces.
+The same face ownership applies to both styles and front/rear doors; animation,
+collision and saved cabin settings are unchanged. Geometry tests check competing
+coplanar faces, texture opacity/artwork preservation and meeting-edge contrast.
+The crafting audit found existing recipes for all 14 registered items, so no
+additional or replacement recipes were needed. A real-server GameTest checks
+all 16 original recipes after resource loading: resolved ingredients/tags, actual
+crafting-grid matches, assembled output counts and a non-circular crafting path
+to every registered item. This is separate from recipe-book discovery and GUI
+testing. The new door seam and frame appearance still need in-game confirmation.
+Dev.15 restores the full original doorway floor/ceiling tile width: narrowing
+those tiles in dev.14 left two uncovered strips alongside each doorway.
+All inward horizontal tile surfaces now belong to the interior pass only,
+including the main, edge and corner tiles. Their exterior reverse faces are
+omitted instead of adding a second floor or ceiling. The coverage regression
+checks continuous, exactly-one-layer coverage across every width/depth from
+2 through 16, both sidedness options, and normal/extended cabin heights.
+The refresher now has separate Walls and Doors style buttons, allowing all four
+transparent/enclosed combinations. Door leaves use independent render passes;
+frames retain the wall style. No extra enclosure slabs or collision are added.
+lift_door_style is saved and synchronized independently of lift_style. Older
+cabs without it inherit their saved wall style to preserve their appearance.
+Current configuration packets require a typed, valid door style before any
+settings mutate. Matching protocol-6 client/server builds are required.
+Focused tests cover both doorways' independent animation, all four material
+combinations with identical geometry, disk/network style round trips, old-save
+defaults, and invalid/missing door-style rejection. UI and final appearance
+still need an in-game check; no installed game or user world was modified.
+Dev.16 fixes a rider-state capture race: the client could snapshot no-gravity
+after the server had already enabled it for transport, then incorrectly restore
+that temporary flag on exit. The server now synchronizes the gravity/collision
+snapshot captured before boarding. Local transport begins only with that
+authoritative rider state, bound to the local player instance that received it.
+Exit/disconnect/level changes restore only the instance actually controlled;
+respawn cannot apply a stale snapshot to a replacement local player. Both sides
+clear residual velocity and fall distance when releasing transport. Original
+server-side flight/game-mode restoration remains in place. Protocol 7 requires
+matching builds. A real-server regression covers repeated walking/Shift exits,
+survival/creative flight restoration, preexisting gravity/collision flags and
+restoring a client surrogate after transport flags have already been applied.
+This tests the shared restoration path, not a graphical client's movement feel
+or all other-mod interactions. The installed client log contained no elevator
+movement exception for the reported ride; in-game acceptance remains pending.
+Dev.17 separates cabin membership from active transport. Gravity, collision,
+velocity and flight overrides apply only while the cabin is actually moving.
+Arrival and emergency stops restore the captured movement/flight state and
+release VR seats immediately, without removing access to cabin controls/music.
+Parked ticks do not teleport the player or reset normal jumping and momentum.
+A common collision-shape hook supplies stationary floors, ceilings, walls and
+doorways to vanilla player movement, on both client and server, with cardinal
+rotation for non-square cabins. It adds no rendered slabs or registered blocks
+or entities. Spectators and moving cabins do not receive these shapes.
+The server's nearby-support flight check recognizes those same parked shapes,
+without granting flight or exempting unsupported players. Other clients stop
+pinning remote riders to the floor while the cabin is parked.
+The self-only /mtr resetmovement command explicitly clears previously persisted
+no-gravity/noclip and residual velocity, restoring game-mode flight permissions.
+It preserves spectator movement. No blanket login reset or user-save edit is
+performed; legitimate preexisting gravity state is still restored after rides.
+This recovery command is necessary for players whose old no-gravity flag was
+already saved before the transport snapshot fix. Protocol 8 includes a typed
+transporting flag and an explicit client reset acknowledgement.
+World regression checks exercise native movement against an unsupported cabin
+floor, walking without scripted movement, actual jumping/landing before and
+after a trip, outside jumping, side-wall collision, immediate stopped-state
+restoration and the unprivileged self-only reset command, in Creative/Survival
+and all four facings of a non-square cabin. Updated VR tests require emergency
+stops to retain cabin membership/route but release seats and transport flags.
+The actual vanilla support query is tested against parked/moving cabins, along
+with spectator collision exclusion and spectator-safe command recovery.
+These automated checks do not replace graphical client or multiplayer testing.
+Dev.18 fixes a separate open-door overlap missed by the closed-door check:
+the three-pixel-deep cabin jambs occupied one pixel of the sliding leaves'
+two-pixel-deep pocket. As the leaves retracted, their top/bottom faces overlapped
+the jamb caps; at full travel, their meeting-edge faces also overlapped the
+inner jamb faces. The jambs now stop at the pocket entrance instead of sharing
+its depth. Front/back texture offsets preserve the original jamb artwork.
+Door travel, opening width, floor/ceiling coverage, materials, wall/door style
+choices and all movement/collision behavior remain unchanged.
+The regression now checks thirteen leaf positions, not just closed doors.
+A composed rendering test also checks the cabin, both front/rear landing
+assemblies, static block-model frames and animated leaves together, in all four
+facings for both two-block and three-block landing door variants.
+The 104 composed states check same-facing coplanar overlap between assemblies,
+including the parked fully-open pose from the user's screenshot. Imported
+resources remain unchanged. Graphical/shader acceptance still needs an in-game
+check; mathematical overlap checks do not certify every graphics pipeline.
+Dev.19 removes the rider-membership cutoff from music playback. Each nearby
+enabled, in-service cabin has its own positional loop, following the cabin one
+block above its floor. Minecraft's native linear attenuation fades it from the
+speaker to silence at sixteen blocks, matching the generated sound definition.
+Crossing a doorway no longer stops or restarts the stream; approaching from
+outside also starts playback without requiring cabin membership. Nearby cabins
+do not abruptly steal one shared listener-relative loop from one another.
+The existing per-cab slider, master and Jukebox/Note Blocks volumes still apply.
+Muting, disabling music and emergency stop remain immediate; dimension changes
+and resource reload stop all loops. Missing audio still gives explicit feedback
+once per affected cab until reload or removal, without stopping other cabins.
+Regression checks cover either side of the doorway without membership, the
+exact sixteen-block cutoff, vertical/diagonal distance, native attenuation mode
+and matching resource range, cabin-following sound position and live volume.
+This intentionally makes music audible near a cabin, including through walls
+as with ordinary Minecraft positional sounds. Listening acceptance remains an
+in-game check; no installed JAR or user world was changed for this build.
+Dev.20 limits music to four blocks beyond the cabin's boundary, rather than a
+sixteen-block sphere around the speaker. Volume stays at the configured level
+inside, then decreases linearly to zero at four blocks outside. Distance and
+occlusion use the player's eyes rather than a third-person camera.
+Cabin wall/floor/ceiling/closed-door shapes are shared with collision geometry;
+acoustic checks also apply while moving, without enabling moving collision.
+A native world collision-shape raycast additionally blocks sound through solid
+walls (including glass) and closed landing/world doors. An open door transmits
+music only along an unobstructed path. Closed cabin doors do not mute riders
+inside. This is direct-path occlusion, not sound diffraction around corners.
+Sound remains positional, but native center-distance attenuation is disabled:
+gain is computed from the cabin boundary so large cabins retain full interior
+volume and cannot extend the exterior fade beyond four blocks.
+An already-playing nearby loop is muted, not restarted, when a temporary wall
+or closing door occludes it. New inaudible loops are not started; out-of-range,
+disabled, muted and out-of-service sources still stop and release their loops.
+Focused regressions cover the exact distance/fade thresholds in every facing,
+square and non-square cabins through the maximum width/depth, both doorways,
+stationary/moving cabin shells, side walls/roof/floor, diagonal distance, stone
+and glass walls, closed/open vanilla and actual elevator landing doors, live
+volume and restoration of the same stream after an obstruction clears.
+Native standing/jumping world tests also verify the shared shape refactor.
+Listening and in-game occlusion acceptance remain outstanding.
+
+1.0.0 packages the dev.20 implementation for a first CurseForge Beta upload.
+The user accepted the elevator/music behavior and confirmed escalator operation,
+including reversing direction with the brush. No gameplay or protocol changes
+were made for this release. Minecraft 1.21.1, Java 21 and NeoForge 21.1.252 or
+newer within 21.1 are required; matching client/server builds are required.
+Jonathan Ho's original MIT attribution and license remain unchanged.

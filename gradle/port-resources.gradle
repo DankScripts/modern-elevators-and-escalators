@@ -1,0 +1,423 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import java.awt.Color
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+def originalResources = file('src/main/resources')
+def generatedData = layout.buildDirectory.dir('generated/portedData')
+def generatedLanguage = layout.buildDirectory.dir('generated/portedLanguage')
+def generatedFont = layout.buildDirectory.dir('generated/portedFont')
+def generatedDoorSign = layout.buildDirectory.dir('generated/portedDoorSign')
+def generatedMusic = layout.buildDirectory.dir('generated/portedMusic')
+def generatedCabTexture = layout.buildDirectory.dir('generated/enclosedCabTexture')
+
+tasks.register('generateEnclosedCabTexture') {
+    def original = new File(originalResources, 'assets/mtr/textures/entity/lift_1.png')
+    inputs.file original
+    outputs.dir generatedCabTexture
+    doLast {
+        def image = ImageIO.read(original)
+        if (image == null) throw new GradleException('Cannot decode the original cabin texture')
+        def enclosed = new BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
+        def graphics = enclosed.createGraphics()
+        try {
+            graphics.color = new Color(0x909090)
+            graphics.fillRect(0, 0, image.width, image.height)
+            graphics.drawImage(image, 0, 0, null)
+            // Mark only the meeting edges of the two leaves, on both cabin faces.
+            graphics.color = new Color(0x303030)
+            [[64, 68, 100, true], [28, 68, 100, false],
+             [16, 52, 84, false], [76, 36, 68, true]].each { edge ->
+                int x = (int) (edge[0] * image.width / 128) - (edge[3] ? 1 : 0)
+                int y = (int) (edge[1] * image.height / 128)
+                int bottom = (int) (edge[2] * image.height / 128)
+                graphics.fillRect(x, y, 1, bottom - y)
+            }
+        } finally {
+            graphics.dispose()
+        }
+        def target = new File(generatedCabTexture.get().asFile, 'assets/mtr/textures/entity/lift_1_enclosed.png')
+        target.parentFile.mkdirs()
+        if (!ImageIO.write(enclosed, 'png', target)) throw new GradleException('Cannot encode the enclosed cabin texture')
+    }
+}
+
+tasks.register('generatePortMusic') {
+    def track = new File(originalResources, 'assets/mtr/sounds/elevator_music.ogg')
+    inputs.files fileTree(originalResources) { include 'assets/mtr/sounds/elevator_music.ogg' }
+    outputs.dir generatedMusic
+    doLast {
+        def sounds = track.isFile() ? [elevator_music: [sounds: [[name: 'mtr:elevator_music', stream: true]]]] : [:]
+        def target = new File(generatedMusic.get().asFile, 'assets/mtr/sounds.json')
+        target.parentFile.mkdirs()
+        target.setText(JsonOutput.prettyPrint(JsonOutput.toJson(sounds)), 'UTF-8')
+    }
+}
+
+tasks.register('generatePortDoorSign') {
+    def original = file('upstream/3.1.6/resources/common/normal/assets/mtr/textures/sign/door_not_in_use.png')
+    def fontFile = new File(originalResources, 'assets/mtr/font/noto-sans-semibold.ttf')
+    inputs.files original, fontFile
+    outputs.dir generatedDoorSign
+    doLast {
+        def image = ImageIO.read(original)
+        if (image == null || image.width != 512 || image.height != 512) {
+            throw new GradleException('Expected the original 512x512 door sign')
+        }
+        def font = Font.createFont(Font.TRUETYPE_FONT, fontFile)
+        def graphics = image.createGraphics()
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            graphics.color = Color.WHITE
+            graphics.fillRect(65, 260, 382, 138)
+            graphics.color = Color.BLACK
+            graphics.fillRect(65, 400, 382, 104)
+            [
+                    ['OUT OF SERVICE', 34, 318, Color.BLACK],
+                    ['НЕ РАБОТАЕТ', 36, 365, Color.BLACK],
+                    ['Doors disabled', 28, 441, Color.WHITE],
+                    ['Двери отключены', 28, 483, Color.WHITE]
+            ].each { line ->
+                String text = line[0]
+                graphics.font = font.deriveFont((float) line[1])
+                int width = graphics.fontMetrics.stringWidth(text)
+                if (graphics.font.canDisplayUpTo(text) != -1 || width > 378) {
+                    throw new GradleException("Door sign text cannot be rendered within its label: ${text}")
+                }
+                graphics.color = line[3]
+                graphics.drawString(text, (int) ((512 - width) / 2), (int) line[2])
+            }
+        } finally {
+            graphics.dispose()
+        }
+        def target = new File(generatedDoorSign.get().asFile, 'assets/mtr/textures/sign/door_not_in_use.png')
+        target.parentFile.mkdirs()
+        if (!ImageIO.write(image, 'png', target)) throw new GradleException('Cannot encode the Russian/English door sign')
+    }
+}
+
+def portDataPath = { String path ->
+    path.replaceFirst('^(data/[^/]+)/recipes/', '$1/recipe/')
+            .replaceFirst('^(data/[^/]+)/loot_tables/', '$1/loot_table/')
+            .replaceFirst('^(data/[^/]+/tags)/items/', '$1/item/')
+            .replaceFirst('^(data/[^/]+/tags)/blocks/', '$1/block/')
+}
+
+def optionalInactiveTagEntries = { String path, json, registries ->
+    def registry = path.contains('/tags/items/') ? 'item' : path.contains('/tags/blocks/') ? 'block' : null
+    if (registry != null) {
+        json.values = json.values.collect { entry ->
+            def id = entry instanceof Map ? entry.id : entry
+            if (id.startsWith('mtr:') && !registries[registry].contains(id)) {
+                def optional = entry instanceof Map ? new LinkedHashMap(entry) : [id: id]
+                optional.required = false
+                return optional
+            }
+            entry
+        }
+    }
+}
+
+tasks.register('generatePortLanguage') {
+    def original = new File(originalResources, 'assets/mtr/lang/en_us.json')
+    inputs.file original
+    outputs.dir generatedLanguage
+    doLast {
+        def language = new JsonSlurper().parse(original, 'UTF-8')
+        language.putAll([
+                'port.mtr.placement_blocked': 'Clear the full placement area and check your build permissions.',
+                'port.mtr.no_linked_lift': 'No available lift is linked to this call station.',
+                'port.mtr.invalid_link': 'Select a landing track and a call station or floor panel in the same dimension.',
+                'port.mtr.linked': 'Landing linked.',
+                'port.mtr.unlinked': 'Landing unlinked.',
+                'port.mtr.command_rejected': 'Lift request rejected: %s',
+                'port.mtr.invalid_color': 'Enter a six-digit hexadecimal color, such as A4B89A.',
+                'port.mtr.rotate_left': 'Rotate left',
+                'port.mtr.rotate_right': 'Rotate right',
+                'port.mtr.emergency_stopped': 'Elevator stopped. Emergency lighting on. Use the brush again to restore service.',
+                'port.mtr.service_restored': 'Elevator service restored.',
+                'port.mtr.out_of_service': 'OUT OF SERVICE',
+                'port.mtr.cabin_music': 'Cabin music: %s',
+                'port.mtr.music_volume': 'Music volume: %s%%',
+                'port.mtr.call_station_locked': 'Call button locked. Right-click it with the brush to unlock it.',
+                'port.mtr.open_doors': 'Open doors',
+                'port.mtr.close_doors': 'Close doors',
+                'gui.mtr.lift_style_opaque': 'Enclosed',
+                'port.mtr.wall_style': 'Walls: %s',
+                'port.mtr.door_style': 'Doors: %s',
+                'port.mtr.movement_reset': 'Elevator movement reset. Normal gravity and movement restored.',
+                'gui.mtr.press_to_select_floor': 'Press %s for floors and door controls',
+                'port.mtr.music_missing': 'Cabin music is enabled, but no track is installed. Supply an Ogg Vorbis music file.',
+                'port.mtr.door_timer': 'Door:',
+                'port.mtr.door_timer_help': 'Seconds doors remain fully open (3-20). Default: 5.',
+                'port.mtr.invalid_door_timer': 'Enter a door timer from 3 to 20 seconds.',
+                'port.mtr.select_controls': 'Landing selected at %s. Now right-click a lift panel or call button with this tool.',
+                'port.mtr.select_floor': 'Controls selected at %s. Now right-click a floor/landing track with this tool.'
+        ])
+        def target = new File(generatedLanguage.get().asFile, 'assets/mtr/lang/en_us.json')
+        target.parentFile.mkdirs()
+        target.setText(JsonOutput.prettyPrint(JsonOutput.toJson(language)), 'UTF-8')
+    }
+}
+
+tasks.register('generatePortFont') {
+    def original = new File(originalResources, 'assets/mtr/font/mtr.json')
+    inputs.file original
+    outputs.dir generatedFont
+    doLast {
+        def font = new JsonSlurper().parse(original, 'UTF-8')
+        font.providers = font.providers.collect { provider ->
+            provider.type == 'legacy_unicode' ? [type: 'reference', id: 'minecraft:default'] : provider
+        }
+        def target = new File(generatedFont.get().asFile, 'assets/mtr/font/mtr.json')
+        target.parentFile.mkdirs()
+        target.setText(JsonOutput.prettyPrint(JsonOutput.toJson(font)), 'UTF-8')
+    }
+}
+
+tasks.register('verifyOriginalResources') {
+    inputs.file 'upstream/baseline.json'
+    inputs.dir originalResources
+    doLast {
+        def baseline = new JsonSlurper().parse(file('upstream/baseline.json'))
+        baseline.resources.each { entry ->
+            def resource = new File(originalResources, entry.path)
+            if (!resource.isFile()) {
+                throw new GradleException("Original resource is missing: ${entry.path}")
+            }
+            def hash = MessageDigest.getInstance('SHA-256').digest(resource.bytes).encodeHex().toString()
+            if (hash != entry.sha256) {
+                throw new GradleException("Original resource was modified: ${entry.path}")
+            }
+        }
+        logger.lifecycle("PASS: all ${baseline.resources.size()} original resource files are preserved byte-for-byte")
+    }
+}
+
+tasks.register('captureOriginalBytecode') {
+    def originalJarPath = providers.gradleProperty('originalJar')
+    inputs.file(originalJarPath).withPropertyName('originalJar')
+    inputs.file 'upstream/baseline.json'
+    outputs.file 'upstream/original-registrations.javap.txt'
+    doLast {
+        def originalJar = file(originalJarPath.get())
+        def baseline = new JsonSlurper().parse(file('upstream/baseline.json'))
+        def hash = MessageDigest.getInstance('SHA-256').digest(originalJar.bytes).encodeHex().toString()
+        if (hash != baseline.sha256) {
+            throw new GradleException('The original JAR does not match the imported 3.1.6 baseline')
+        }
+        def launcher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(21)
+        }.get()
+        def executable = new File(launcher.metadata.installationPath.asFile,
+                "bin/javap${System.getProperty('os.name').startsWith('Windows') ? '.exe' : ''}")
+        def output = new ByteArrayOutputStream()
+        exec {
+            commandLine executable, '-c', '-p', '-classpath', originalJar, 'mtr.MTR'
+            standardOutput = output
+        }
+        def disassembly = output.toString('UTF-8')
+        def boundary = disassembly =~ /(?m)^\s*\d+: getstatic[^\r\n]*mtr\/Keys\.LIFTS_ONLY:Z/
+        if (!boundary.find()) {
+            throw new GradleException('The original JAR has no identifiable lift-only registration boundary')
+        }
+        file('upstream/original-registrations.javap.txt').setText(
+                "// Original JAR SHA-256: ${hash}\n" + disassembly.substring(0, boundary.start()), 'UTF-8')
+    }
+}
+
+tasks.register('captureOriginalFeatures') {
+    mustRunAfter 'captureOriginalBytecode'
+    def registrationBytecode = file('upstream/original-registrations.javap.txt')
+    inputs.file registrationBytecode
+    inputs.file 'upstream/baseline.json'
+    outputs.file 'upstream/features.json'
+    doLast {
+        def bytecode = registrationBytecode.getText('UTF-8')
+        def baseline = new JsonSlurper().parse(file('upstream/baseline.json'))
+        if (!bytecode.startsWith("// Original JAR SHA-256: ${baseline.sha256}\n")) {
+            throw new GradleException('The registration bytecode does not identify the imported original JAR')
+        }
+        def registries = [
+                block: new TreeSet(), item: new TreeSet(),
+                block_entity_type: new TreeSet(), entity_type: new TreeSet()
+        ]
+        def registryForClass = [Items: 'item', Blocks: 'block',
+                                BlockEntityTypes: 'block_entity_type', EntityTypes: 'entity_type']
+        (bytecode =~ /(?s)\/\/ String ([a-z0-9_]+)\s+\d+: getstatic[^\r\n]*Field mtr\/(Items|Blocks|BlockEntityTypes|EntityTypes)\.[^\r\n]*\R(.*?invokeinterface[^\r\n]*)/).each { match ->
+            def id = "mtr:${match[1]}".toString()
+            registries[registryForClass[match[2]]].add(id)
+            if (match[3].contains('MTR$RegisterBlockItem.accept:')) {
+                registries.item.add(id)
+            }
+        }
+        (bytecode =~ /Field mtr\/EntityTypes[$]LiftType\.SIZE_(\d+)_(\d+)(_DOUBLE_SIDED)?/).each { match ->
+            registries.entity_type.add("mtr:lift_${match[1]}_${match[2]}${match[3] ? '_double_sided' : ''}".toString())
+        }
+        def expectedSizes = [block: 11, item: 14, block_entity_type: 8, entity_type: 11]
+        expectedSizes.each { registry, count ->
+            if (registries[registry].size() != count) {
+                throw new GradleException("Unexpected original ${registry} count: ${registries[registry].size()}")
+            }
+        }
+        file('upstream/features.json').text = JsonOutput.prettyPrint(JsonOutput.toJson([
+                originalJar: baseline.artifact,
+                originalJarSha256: baseline.sha256,
+                referenceSourceCommit: baseline.upstreamCommit,
+                registries: registries
+        ]))
+        logger.lifecycle("Captured original registrations: ${expectedSizes}")
+    }
+}
+
+tasks.register('generatePortData') {
+    dependsOn 'captureOriginalFeatures'
+    inputs.dir new File(originalResources, 'data')
+    inputs.file 'upstream/features.json'
+    outputs.dir generatedData
+    doLast {
+        def registries = new JsonSlurper().parse(file('upstream/features.json')).registries
+        def expected = new HashSet<String>()
+        fileTree(new File(originalResources, 'data')).files.each { original ->
+            def relative = originalResources.toPath().relativize(original.toPath()).toString().replace('\\', '/')
+            def path = portDataPath(relative)
+            expected.add(path)
+            def destination = new File(generatedData.get().asFile, path)
+            destination.parentFile.mkdirs()
+            def json = new JsonSlurper().parse(original, 'UTF-8')
+            if (relative.contains('/recipes/') && json.result instanceof Map && json.result.containsKey('item')) {
+                json.result.id = json.result.remove('item')
+            }
+            optionalInactiveTagEntries(relative, json, registries)
+            destination.setText(JsonOutput.prettyPrint(JsonOutput.toJson(json)), 'UTF-8')
+        }
+        fileTree(generatedData).files.each { generated ->
+            def path = generatedData.get().asFile.toPath().relativize(generated.toPath()).toString().replace('\\', '/')
+            if (!expected.contains(path) && !generated.delete()) {
+                throw new GradleException("Cannot remove stale generated data file: ${generated}")
+            }
+        }
+        logger.lifecycle("Migrated ${expected.size()} recipes, loot tables and tags to the 1.21 resource layout")
+    }
+}
+
+sourceSets.main.resources.exclude('data/**')
+sourceSets.main.resources.exclude('assets/mtr/lang/en_us.json')
+sourceSets.main.resources.exclude('assets/mtr/font/mtr.json')
+tasks.named('processResources') {
+    dependsOn 'generatePortData', 'generatePortLanguage', 'generatePortFont', 'generatePortDoorSign', 'generatePortMusic',
+            'generateEnclosedCabTexture'
+    from generatedData
+    from generatedLanguage
+    from generatedFont
+    from generatedDoorSign
+    from generatedMusic
+    from generatedCabTexture
+}
+
+tasks.named('processTestResources') {
+    dependsOn 'captureOriginalFeatures'
+    from('upstream/features.json') {
+        into 'mtr-test'
+    }
+}
+
+tasks.register('verifyPortData') {
+    dependsOn 'generatePortData'
+    inputs.dir generatedData
+    inputs.dir new File(originalResources, 'data')
+    inputs.file 'upstream/features.json'
+    doLast {
+        def registries = new JsonSlurper().parse(file('upstream/features.json')).registries
+        def originals = fileTree(new File(originalResources, 'data')).files
+        def generated = fileTree(generatedData).files
+        if (originals.size() != generated.size()) {
+            throw new GradleException('A recipe, loot table or tag was lost during migration')
+        }
+        originals.each { original ->
+            def relative = originalResources.toPath().relativize(original.toPath()).toString().replace('\\', '/')
+            def target = new File(generatedData.get().asFile, portDataPath(relative))
+            def before = new JsonSlurper().parse(original)
+            def after = new JsonSlurper().parse(target)
+            if (relative.contains('/recipes/')) {
+                before.result.id = before.result.remove('item')
+            }
+            optionalInactiveTagEntries(relative, before, registries)
+            if (before != after) {
+                throw new GradleException("Data changed beyond its required 1.21 migration: ${relative}")
+            }
+        }
+        logger.lifecycle("PASS: all ${originals.size()} data files retained; all 16 recipes preserve ingredients and output counts")
+    }
+}
+
+tasks.register('verifyPortEntrypoint') {
+    dependsOn 'classes'
+    doLast {
+        if (!new File(layout.buildDirectory.dir('classes/java/main').get().asFile,
+                'mtr/port/ModernElevators.class').isFile()) {
+            throw new GradleException('The full port is unfinished: no NeoForge runtime entrypoint. Refusing to package a nonfunctional mod.')
+        }
+    }
+}
+
+tasks.register('verifyPortModelTextures') {
+    dependsOn 'captureOriginalFeatures'
+    inputs.file 'upstream/features.json'
+    inputs.dir new File(originalResources, 'assets')
+    doLast {
+        def registry = new JsonSlurper().parse(file('upstream/features.json')).registries
+        def atlas = new JsonSlurper().parse(new File(originalResources, 'assets/minecraft/atlases/blocks.json'))
+        def included = atlas.sources.findAll { it.type == 'minecraft:single' }.collect { it.sprite ?: it.resource }.toSet()
+        def pending = []
+        def collectModels
+        collectModels = { value ->
+            if (value instanceof Map) {
+                if (value.model instanceof String) pending.add(value.model)
+                value.values().each { collectModels(it) }
+            } else if (value instanceof List) value.each { collectModels(it) }
+        }
+        registry.block.each { id ->
+            def path = id.split(':', 2)
+            collectModels(new JsonSlurper().parse(new File(originalResources, "assets/${path[0]}/blockstates/${path[1]}.json")))
+        }
+        registry.item.each { id -> pending.add(id.replace(':', ':item/')) }
+        def visited = [] as Set
+        def textures = [] as Set
+        while (!pending.isEmpty()) {
+            String id = pending.remove(0)
+            if (!id.startsWith('mtr:') || !visited.add(id)) continue
+            def path = id.split(':', 2)
+            def source = new File(originalResources, "assets/${path[0]}/models/${path[1]}.json")
+            if (!source.isFile()) throw new GradleException("Missing active model: ${id}")
+            def model = new JsonSlurper().parse(source)
+            if (model.parent) pending.add(model.parent)
+            collectModels(model.overrides)
+            model.textures?.values()?.each { texture ->
+                if (texture.startsWith('mtr:')) {
+                    def parts = texture.split(':', 2)
+                    if (!new File(originalResources, "assets/${parts[0]}/textures/${parts[1]}.png").isFile()) {
+                        throw new GradleException("Missing texture ${texture} in ${id}")
+                    }
+                    if (!(parts[1].startsWith('block/') || parts[1].startsWith('item/')) && !included.contains(texture)) {
+                        throw new GradleException("Texture ${texture} in ${id} is not included in the block atlas")
+                    }
+                    textures.add(texture)
+                }
+            }
+        }
+        logger.lifecycle("PASS: ${visited.size()} active models resolve their ${textures.size()} textures through the block atlas")
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'verifyOriginalResources', 'captureOriginalFeatures', 'verifyPortData', 'verifyPortModelTextures'
+}
+
+tasks.named('jar') {
+    dependsOn 'verifyPortEntrypoint', 'verifyPortData', 'verifyOriginalResources', 'verifyPortModelTextures'
+}

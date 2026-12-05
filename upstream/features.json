@@ -1,0 +1,59 @@
+{
+    "originalJar": "Modern-Elevators-Escalators-forge-1.19.2-3.1.6.jar",
+    "originalJarSha256": "2f4a6ef75db81810edbf78cbbc18a501f8840737193e73a874ce9062e3eba8c9",
+    "referenceSourceCommit": "62179bf4dbbf0787f470eaa6858f9553da19f8c5",
+    "registries": {
+        "block": [
+            "mtr:escalator_side",
+            "mtr:escalator_step",
+            "mtr:lift_buttons_1",
+            "mtr:lift_door_1",
+            "mtr:lift_door_odd_1",
+            "mtr:lift_panel_even_1",
+            "mtr:lift_panel_even_2",
+            "mtr:lift_panel_odd_1",
+            "mtr:lift_panel_odd_2",
+            "mtr:lift_track_1",
+            "mtr:lift_track_floor_1"
+        ],
+        "item": [
+            "mtr:brush",
+            "mtr:escalator",
+            "mtr:lift_buttons_1",
+            "mtr:lift_buttons_link_connector",
+            "mtr:lift_buttons_link_remover",
+            "mtr:lift_door_1",
+            "mtr:lift_door_odd_1",
+            "mtr:lift_panel_even_1",
+            "mtr:lift_panel_even_2",
+            "mtr:lift_panel_odd_1",
+            "mtr:lift_panel_odd_2",
+            "mtr:lift_refresher",
+            "mtr:lift_track_1",
+            "mtr:lift_track_floor_1"
+        ],
+        "block_entity_type": [
+            "mtr:lift_buttons_1",
+            "mtr:lift_door_1",
+            "mtr:lift_door_odd_1",
+            "mtr:lift_panel_even_1",
+            "mtr:lift_panel_even_2",
+            "mtr:lift_panel_odd_1",
+            "mtr:lift_panel_odd_2",
+            "mtr:lift_track_floor_1"
+        ],
+        "entity_type": [
+            "mtr:lift_2_2",
+            "mtr:lift_2_2_double_sided",
+            "mtr:lift_3_2",
+            "mtr:lift_3_2_double_sided",
+            "mtr:lift_3_3",
+            "mtr:lift_3_3_double_sided",
+            "mtr:lift_4_3",
+            "mtr:lift_4_3_double_sided",
+            "mtr:lift_4_4",
+            "mtr:lift_4_4_double_sided",
+            "mtr:seat"
+        ]
+    }
+}

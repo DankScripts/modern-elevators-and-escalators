@@ -1,0 +1,276 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.106'
+}
+
+apply from: 'gradle/port-resources.gradle'
+
+group = 'mtr'
+version = mod_version
+base.archivesName = 'Modern-Elevators-Escalators-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.withSourcesJar()
+
+def generatedLiftSource = layout.buildDirectory.dir('generated/liftSource')
+tasks.register('generateLiftGeometry') {
+    def original = file('upstream/3.1.6/common/src/main/java/mtr/model/ModelLift1.java')
+    inputs.file original
+    outputs.dir generatedLiftSource
+    doLast {
+        def source = original.getText('UTF-8')
+                .replace('package mtr.model;', 'package mtr.port.client;')
+                .replace('import mtr.mappings.ModelDataWrapper;', '')
+                .replace('import mtr.mappings.ModelMapper;', '')
+                .replace('import net.minecraft.client.renderer.texture.OverlayTexture;',
+                        'import net.minecraft.client.renderer.texture.OverlayTexture;\nimport net.minecraft.core.Direction;')
+                .replace('ModelTrainBase', 'LiftModelBase')
+                .replace('new ModelDataWrapper(this, textureWidth, textureHeight)',
+                        'new ModelDataWrapper(textureWidth, textureHeight)')
+                .replace('modelDataWrapper.setModelPart(textureWidth, textureHeight);', 'modelDataWrapper.bake();')
+                .replaceAll('(?m)^\\s*\\w+\\.setModelPart\\([^;]*;\\R', '')
+        // Keep jambs ahead of the sliding-leaf pocket; each face belongs to one layer.
+        def innerFaces = 'Direction.NORTH, Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN'
+        def outerFaces = 'Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN'
+        [
+                'door.texOffs(90, 66).addBox(-16, -32, 4, 4, 32, 3, 0, false)': "door.texOffs(91, 66).addBoxFaces(-16, -32, 4, 4, 32, 2, ${innerFaces})",
+                'door.texOffs(14, 84).addBox(12, -32, 4, 4, 32, 3, 0, false)': "door.texOffs(15, 84).addBoxFaces(12, -32, 4, 4, 32, 2, ${innerFaces})",
+                'main.texOffs(0, 34).addBox(-8, 0, -8, 16, 0, 16, 0, false)': 'main.texOffs(0, 34).addBoxFaces(-8, 0, -8, 16, 0, 16, Direction.DOWN)',
+                'main_ceiling.texOffs(79, 44).addBox(-8, -32, -8, 16, 0, 16, 0, false)': 'main_ceiling.texOffs(79, 44).addBoxFaces(-8, -32, -8, 16, 0, 16, Direction.UP)',
+                'main_edge.texOffs(18, 44).addBox(-4, 0, -8, 8, 0, 6, 0, false)': 'main_edge.texOffs(18, 44).addBoxFaces(-4, 0, -8, 8, 0, 6, Direction.DOWN)',
+                'main_edge_ceiling.texOffs(97, 44).addBox(-4, -32, -8, 8, 0, 6, 0, false)': 'main_edge_ceiling.texOffs(97, 44).addBoxFaces(-4, -32, -8, 8, 0, 6, Direction.UP)',
+                'main_corner.texOffs(20, 44).addBox(2, 0, -8, 6, 0, 6, 0, false)': 'main_corner.texOffs(20, 44).addBoxFaces(2, 0, -8, 6, 0, 6, Direction.DOWN)',
+                'main_corner_ceiling.texOffs(99, 44).addBox(2, -32, -8, 6, 0, 6, 0, false)': 'main_corner_ceiling.texOffs(99, 44).addBoxFaces(2, -32, -8, 6, 0, 6, Direction.UP)',
+                'main_exterior.texOffs(0, 17).addBox(-8, 0, -8, 16, 1, 16, 0, false)': 'main_exterior.texOffs(0, 17).addBoxFaces(-8, 0, -8, 16, 1, 16, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)',
+                'main_exterior_ceiling.texOffs(0, 0).addBox(-8, -33, -8, 16, 1, 16, 0, false)': 'main_exterior_ceiling.texOffs(0, 0).addBoxFaces(-8, -33, -8, 16, 1, 16, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN)',
+                'main_exterior_edge.texOffs(18, 27).addBox(-4, 0, -8, 8, 1, 6, 0, false)': 'main_exterior_edge.texOffs(18, 27).addBoxFaces(-4, 0, -8, 8, 1, 6, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)',
+                'main_exterior_edge_ceiling.texOffs(18, 10).addBox(-4, -33, -8, 8, 1, 6, 0, false)': 'main_exterior_edge_ceiling.texOffs(18, 10).addBoxFaces(-4, -33, -8, 8, 1, 6, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN)',
+                'main_exterior_corner.texOffs(20, 27).addBox(2, 0, -8, 6, 1, 6, 0, false)': 'main_exterior_corner.texOffs(20, 27).addBoxFaces(2, 0, -8, 6, 1, 6, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)',
+                'main_exterior_corner_ceiling.texOffs(20, 10).addBox(2, -33, -8, 6, 1, 6, 0, false)': 'main_exterior_corner_ceiling.texOffs(20, 10).addBoxFaces(2, -33, -8, 6, 1, 6, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN)',
+                'door.texOffs(20, 101).addBox(-16, 0, 0, 32, 0, 8, 0, false)': 'door.texOffs(20, 101).addBoxFaces(-16, 0, 0, 32, 0, 8, Direction.DOWN)',
+                'door_exterior.texOffs(28, 109).addBox(-16, 0, 0, 32, 1, 8, 0, false)': 'door_exterior.texOffs(28, 109).addBoxFaces(-16, 0, 0, 32, 1, 8, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP)',
+                'door_ceiling.texOffs(20, 101).addBox(-16, -32, 0, 32, 0, 8, 0, false)': 'door_ceiling.texOffs(20, 101).addBoxFaces(-16, -32, 0, 32, 0, 8, Direction.UP)',
+                'door_ceiling_exterior.texOffs(0, 119).addBox(-16, -33, 0, 32, 1, 8, 0, false)': 'door_ceiling_exterior.texOffs(0, 119).addBoxFaces(-16, -33, 0, 32, 1, 8, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN)',
+                'door_exterior.texOffs(0, 84).addBox(-16, -32, 4, 4, 32, 3, 0, false)': 'door_exterior.texOffs(2, 84).addBoxFaces(-16, -32, 4, 4, 32, 2, Direction.SOUTH)',
+                'door_exterior.texOffs(76, 66).addBox(12, -32, 4, 4, 32, 3, 0, false)': 'door_exterior.texOffs(78, 66).addBoxFaces(12, -32, 4, 4, 32, 2, Direction.SOUTH)',
+                'door_left.texOffs(52, 68).addBox(-12, -32, 6, 12, 32, 0, 0, false)': 'door_left.texOffs(52, 68).addBoxFaces(-12, -32, 6, 12, 32, 0, Direction.NORTH)',
+                'door_right.texOffs(28, 68).addBox(0, -32, 6, 12, 32, 0, 0, false)': 'door_right.texOffs(28, 68).addBoxFaces(0, -32, 6, 12, 32, 0, Direction.NORTH)',
+                'door_left_exterior.texOffs(0, 50).addBox(-12, -32, 6, 12, 32, 2, 0, false)': "door_left_exterior.texOffs(0, 50).addBoxFaces(-12, -32, 6, 12, 32, 2, ${outerFaces})",
+                'door_right_exterior.texOffs(48, 34).addBox(0, -32, 6, 12, 32, 2, 0, false)': "door_right_exterior.texOffs(48, 34).addBoxFaces(0, -32, 6, 12, 32, 2, ${outerFaces})",
+                'door_wall.texOffs(48, 0).addBox(-16, -40, 4, 32, 8, 3, 0, false)': "door_wall.texOffs(48, 0).addBoxFaces(-16, -40, 4, 32, 8, 3, ${innerFaces})",
+                'door_wall_exterior.texOffs(48, 17).addBox(-16, -40, 5, 32, 8, 3, 0, false)': "door_wall_exterior.texOffs(48, 17).addBoxFaces(-16, -40, 7, 32, 8, 1, ${outerFaces})"
+        ].each { before, after ->
+            if (source.count(before) != 1) throw new GradleException("Expected one cabin geometry statement: ${before}")
+            source = source.replace(before, after)
+        }
+        source = source.replaceAll('(?m)^\\s*door(?:_exterior)?\\.addChild\\(door_(?:left|right)(?:_exterior)?\\);\\R', '')
+                .replaceAll('(?m)^\\s*final ModelMapper door(?:Left|Right)Piece =[^\\r\\n]*\\R', '')
+                .replaceAll('(?m)^\\s*door(?:Left|Right)Piece\\.setOffset\\([^\\r\\n]*\\R', '')
+        source = source.replace('if (renderStage == RenderStage.INTERIOR || renderStage == RenderStage.EXTERIOR) {', '''
+        if (renderStage == RenderStage.INTERIOR_DOORS || renderStage == RenderStage.EXTERIOR_DOORS) {
+            final ModelMapper left = renderStage == RenderStage.INTERIOR_DOORS ? door_left : door_left_exterior;
+            final ModelMapper right = renderStage == RenderStage.INTERIOR_DOORS ? door_right : door_right_exterior;
+            LiftModelBase.renderOnceFlipped(left, matrices, vertices, light, -doorLeftZ, 8 - depth * 8);
+            LiftModelBase.renderOnceFlipped(right, matrices, vertices, light, doorLeftZ, 8 - depth * 8);
+            if (isDoubleSided) {
+                LiftModelBase.renderOnce(left, matrices, vertices, light, -doorRightZ, -8 + depth * 8);
+                LiftModelBase.renderOnce(right, matrices, vertices, light, doorRightZ, -8 + depth * 8);
+            }
+        }
+        if (renderStage == RenderStage.INTERIOR || renderStage == RenderStage.EXTERIOR) {''')
+        def target = new File(generatedLiftSource.get().asFile, 'mtr/port/client/ModelLift1.java')
+        target.parentFile.mkdirs()
+        target.setText(source, 'UTF-8')
+    }
+}
+sourceSets.main.java.srcDir generatedLiftSource
+tasks.named('compileJava') { dependsOn 'generateLiftGeometry' }
+tasks.named('sourcesJar') { dependsOn 'generateLiftGeometry' }
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+def generatedGameTestResources = layout.buildDirectory.dir('generated/gameTestResources')
+tasks.register('generateGameTestStructure') {
+    def template = generatedGameTestResources.map { it.file('data/mtr/structure/empty15x25x15.nbt') }
+    outputs.file template
+    doLast {
+        def target = template.get().asFile
+        target.parentFile.mkdirs()
+        new DataOutputStream(new java.util.zip.GZIPOutputStream(new FileOutputStream(target))).withCloseable { out ->
+            out.writeByte(10)
+            out.writeUTF('')
+            out.writeByte(9)
+            out.writeUTF('size')
+            out.writeByte(3)
+            out.writeInt(3)
+            [15, 25, 15].each { out.writeInt(it) }
+            out.writeByte(9)
+            out.writeUTF('palette')
+            out.writeByte(10)
+            out.writeInt(1)
+            out.writeByte(8)
+            out.writeUTF('Name')
+            out.writeUTF('minecraft:air')
+            out.writeByte(0)
+            out.writeByte(9)
+            out.writeUTF('blocks')
+            out.writeByte(10)
+            out.writeInt(1)
+            out.writeByte(9)
+            out.writeUTF('pos')
+            out.writeByte(3)
+            out.writeInt(3)
+            [0, 0, 0].each { out.writeInt(it) }
+            out.writeByte(3)
+            out.writeUTF('state')
+            out.writeInt(0)
+            out.writeByte(0)
+            out.writeByte(9)
+            out.writeUTF('entities')
+            out.writeByte(10)
+            out.writeInt(0)
+            out.writeByte(3)
+            out.writeUTF('DataVersion')
+            out.writeInt(3955)
+            out.writeByte(0)
+        }
+    }
+}
+sourceSets.test.resources.srcDir generatedGameTestResources
+tasks.named('processTestResources') { dependsOn 'generateGameTestStructure' }
+
+tasks.register('verifyLiftQueue', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'mtr.port.LiftQueueTest'
+}
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = neo_version
+    mods {
+        mtr { sourceSet(sourceSets.main) }
+        mtrGameTests {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.test)
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.mtr
+        loadedMods = [mods.mtr]
+    }
+    runs {
+        client {
+            client()
+            loadedMods = [mods.mtr]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods = [mods.mtr]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.test
+            loadedMods = [mods.mtrGameTests]
+            gameDirectory = file('build/gameTest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'mtr'
+        }
+    }
+}
+
+dependencies {
+    jarJar(implementation('org.msgpack:msgpack-core')) {
+        version {
+            strictly '[0.9.0,0.10.0)'
+            prefer '0.9.0'
+        }
+    }
+    additionalRuntimeClasspath 'org.msgpack:msgpack-core:0.9.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.named('runGameTestServer') {
+    def latestLog = file('build/gameTest/logs/latest.log')
+    doFirst {
+        if (latestLog.exists() && !latestLog.delete()) {
+            throw new GradleException('Cannot clear the previous GameTest log before validation')
+        }
+    }
+    doLast {
+        if (!latestLog.isFile() || !latestLog.getText('UTF-8').contains('All 11 required tests passed :)')) {
+            throw new GradleException('The GameTest server did not complete all eleven required lift integration tests')
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources', ProcessResources) {
+    inputs.property('mod_version', project.version)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(mod_version: project.version)
+    }
+}
+
+tasks.named('jar', Jar) {
+    from('LICENSE')
+    manifest {
+        attributes('Implementation-Version': project.version,
+                'Implementation-Title': 'Modern Elevators and Escalators - unofficial NeoForge port')
+    }
+
+}
+
+tasks.register('importOriginal') {
+        doLast {
+            def originalJar = file(providers.gradleProperty('originalJar').get())
+            def upstreamSource = file(providers.gradleProperty('upstreamSource').get())
+            def reference = file('upstream/3.1.6')
+            if (reference.exists()) {
+                throw new GradleException("Reference source already exists: ${reference}")
+            }
+            copy {
+                from(upstreamSource)
+                include 'common/**', 'forge/**', 'fabric/**', 'resources/**', 'models/**',
+                        'LICENSE', 'gradle.properties'
+                into reference
+            }
+            copy {
+                from upstreamSource
+                include 'LICENSE'
+                into projectDir
+            }
+            copy {
+                from zipTree(originalJar)
+                include 'assets/**', 'data/**', 'icon.png'
+                into 'src/main/resources'
+            }
+            def sha256 = { File sourceFile ->
+                java.security.MessageDigest.getInstance('SHA-256')
+                        .digest(sourceFile.bytes).encodeHex().toString()
+            }
+            def resources = fileTree('src/main/resources').matching {
+                include 'assets/**', 'data/**', 'icon.png'
+            }.files.sort().collect { f ->
+                [path: file('src/main/resources').toPath().relativize(f.toPath()).toString().replace('\\', '/'),
+                 sha256: sha256(f)]
+            }
+            file('upstream/baseline.json').text = groovy.json.JsonOutput.prettyPrint(
+                    groovy.json.JsonOutput.toJson([
+                            artifact: originalJar.name,
+                            sha256: sha256(originalJar),
+                            upstreamCommit: '62179bf4dbbf0787f470eaa6858f9553da19f8c5',
+                            resources: resources
+                    ]))
+            logger.lifecycle("Imported ${resources.size()} original resources and complete reference source.")
+        }
+    }

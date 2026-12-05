@@ -1,0 +1,190 @@
+// Original JAR SHA-256: 2f4a6ef75db81810edbf78cbbc18a501f8840737193e73a874ce9062e3eba8c9
+Compiled from "MTR.java"
+public class mtr.MTR implements mtr.packet.IPacket {
+  private static int gameTick;
+
+  public static final java.lang.String MOD_ID;
+
+  public mtr.MTR();
+    Code:
+       0: aload_0
+       1: invokespecial #35                 // Method java/lang/Object."<init>":()V
+       4: return
+
+  public static void init(java.util.function.BiConsumer<java.lang.String, mtr.RegistryObject<net.minecraft.world.item.Item>>, java.util.function.BiConsumer<java.lang.String, mtr.RegistryObject<net.minecraft.world.level.block.Block>>, mtr.MTR$RegisterBlockItem, mtr.MTR$RegisterBlockItem, java.util.function.BiConsumer<java.lang.String, mtr.RegistryObject<? extends net.minecraft.world.level.block.entity.BlockEntityType<? extends mtr.mappings.BlockEntityMapper>>>, java.util.function.BiConsumer<java.lang.String, mtr.RegistryObject<? extends net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Entity>>>, java.util.function.BiConsumer<java.lang.String, net.minecraft.sounds.SoundEvent>);
+    Code:
+       0: aload_0
+       1: ldc           #49                 // String brush
+       3: getstatic     #55                 // Field mtr/Items.BRUSH:Lmtr/RegistryObject;
+       6: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      11: aload_0
+      12: ldc           #63                 // String escalator
+      14: getstatic     #66                 // Field mtr/Items.ESCALATOR:Lmtr/RegistryObject;
+      17: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      22: aload_0
+      23: ldc           #68                 // String lift_buttons_link_connector
+      25: getstatic     #71                 // Field mtr/Items.LIFT_BUTTONS_LINK_CONNECTOR:Lmtr/RegistryObject;
+      28: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      33: aload_0
+      34: ldc           #73                 // String lift_buttons_link_remover
+      36: getstatic     #76                 // Field mtr/Items.LIFT_BUTTONS_LINK_REMOVER:Lmtr/RegistryObject;
+      39: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      44: aload_0
+      45: ldc           #78                 // String lift_door_1
+      47: getstatic     #81                 // Field mtr/Items.LIFT_DOOR_1:Lmtr/RegistryObject;
+      50: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      55: aload_0
+      56: ldc           #83                 // String lift_door_odd_1
+      58: getstatic     #86                 // Field mtr/Items.LIFT_DOOR_ODD_1:Lmtr/RegistryObject;
+      61: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      66: aload_0
+      67: ldc           #88                 // String lift_refresher
+      69: getstatic     #91                 // Field mtr/Items.LIFT_REFRESHER:Lmtr/RegistryObject;
+      72: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      77: aload_1
+      78: ldc           #93                 // String escalator_side
+      80: getstatic     #98                 // Field mtr/Blocks.ESCALATOR_SIDE:Lmtr/RegistryObject;
+      83: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      88: aload_1
+      89: ldc           #100                // String escalator_step
+      91: getstatic     #103                // Field mtr/Blocks.ESCALATOR_STEP:Lmtr/RegistryObject;
+      94: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+      99: aload_2
+     100: ldc           #105                // String lift_buttons_1
+     102: getstatic     #108                // Field mtr/Blocks.LIFT_BUTTONS_1:Lmtr/RegistryObject;
+     105: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     108: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     113: aload_2
+     114: ldc           #119                // String lift_panel_even_1
+     116: getstatic     #122                // Field mtr/Blocks.LIFT_PANEL_EVEN_1:Lmtr/RegistryObject;
+     119: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     122: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     127: aload_2
+     128: ldc           #124                // String lift_panel_odd_1
+     130: getstatic     #127                // Field mtr/Blocks.LIFT_PANEL_ODD_1:Lmtr/RegistryObject;
+     133: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     136: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     141: aload_2
+     142: ldc           #129                // String lift_panel_even_2
+     144: getstatic     #132                // Field mtr/Blocks.LIFT_PANEL_EVEN_2:Lmtr/RegistryObject;
+     147: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     150: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     155: aload_2
+     156: ldc           #134                // String lift_panel_odd_2
+     158: getstatic     #137                // Field mtr/Blocks.LIFT_PANEL_ODD_2:Lmtr/RegistryObject;
+     161: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     164: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     169: aload_1
+     170: ldc           #78                 // String lift_door_1
+     172: getstatic     #140                // Field mtr/Blocks.LIFT_DOOR_EVEN_1:Lmtr/RegistryObject;
+     175: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     180: aload_1
+     181: ldc           #83                 // String lift_door_odd_1
+     183: getstatic     #141                // Field mtr/Blocks.LIFT_DOOR_ODD_1:Lmtr/RegistryObject;
+     186: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     191: aload_2
+     192: ldc           #143                // String lift_track_1
+     194: getstatic     #146                // Field mtr/Blocks.LIFT_TRACK_1:Lmtr/RegistryObject;
+     197: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     200: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     205: aload_2
+     206: ldc           #148                // String lift_track_floor_1
+     208: getstatic     #151                // Field mtr/Blocks.LIFT_TRACK_FLOOR_1:Lmtr/RegistryObject;
+     211: getstatic     #114                // Field mtr/ItemGroups.ESCALATORS_LIFTS:Lnet/minecraft/world/item/CreativeModeTab;
+     214: invokeinterface #117,  4          // InterfaceMethod mtr/MTR$RegisterBlockItem.accept:(Ljava/lang/String;Lmtr/RegistryObject;Lnet/minecraft/world/item/CreativeModeTab;)V
+     219: aload         4
+     221: ldc           #105                // String lift_buttons_1
+     223: getstatic     #156                // Field mtr/BlockEntityTypes.LIFT_BUTTONS_1_TILE_ENTITY:Lmtr/RegistryObject;
+     226: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     231: aload         4
+     233: ldc           #119                // String lift_panel_even_1
+     235: getstatic     #159                // Field mtr/BlockEntityTypes.LIFT_PANEL_EVEN_1_TILE_ENTITY:Lmtr/RegistryObject;
+     238: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     243: aload         4
+     245: ldc           #124                // String lift_panel_odd_1
+     247: getstatic     #162                // Field mtr/BlockEntityTypes.LIFT_PANEL_ODD_1_TILE_ENTITY:Lmtr/RegistryObject;
+     250: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     255: aload         4
+     257: ldc           #129                // String lift_panel_even_2
+     259: getstatic     #165                // Field mtr/BlockEntityTypes.LIFT_PANEL_EVEN_2_TILE_ENTITY:Lmtr/RegistryObject;
+     262: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     267: aload         4
+     269: ldc           #134                // String lift_panel_odd_2
+     271: getstatic     #168                // Field mtr/BlockEntityTypes.LIFT_PANEL_ODD_2_TILE_ENTITY:Lmtr/RegistryObject;
+     274: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     279: aload         4
+     281: ldc           #148                // String lift_track_floor_1
+     283: getstatic     #171                // Field mtr/BlockEntityTypes.LIFT_TRACK_FLOOR_1_TILE_ENTITY:Lmtr/RegistryObject;
+     286: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     291: aload         4
+     293: ldc           #78                 // String lift_door_1
+     295: getstatic     #174                // Field mtr/BlockEntityTypes.LIFT_DOOR_EVEN_1_TILE_ENTITY:Lmtr/RegistryObject;
+     298: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     303: aload         4
+     305: ldc           #83                 // String lift_door_odd_1
+     307: getstatic     #177                // Field mtr/BlockEntityTypes.LIFT_DOOR_ODD_1_TILE_ENTITY:Lmtr/RegistryObject;
+     310: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     315: aload         5
+     317: ldc           #179                // String seat
+     319: getstatic     #182                // Field mtr/EntityTypes.SEAT:Lmtr/RegistryObject;
+     322: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     327: aload         5
+     329: getstatic     #186                // Field mtr/EntityTypes$LiftType.SIZE_2_2:Lmtr/EntityTypes$LiftType;
+     332: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     335: getstatic     #186                // Field mtr/EntityTypes$LiftType.SIZE_2_2:Lmtr/EntityTypes$LiftType;
+     338: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     341: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     346: aload         5
+     348: getstatic     #195                // Field mtr/EntityTypes$LiftType.SIZE_2_2_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     351: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     354: getstatic     #195                // Field mtr/EntityTypes$LiftType.SIZE_2_2_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     357: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     360: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     365: aload         5
+     367: getstatic     #198                // Field mtr/EntityTypes$LiftType.SIZE_3_2:Lmtr/EntityTypes$LiftType;
+     370: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     373: getstatic     #198                // Field mtr/EntityTypes$LiftType.SIZE_3_2:Lmtr/EntityTypes$LiftType;
+     376: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     379: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     384: aload         5
+     386: getstatic     #201                // Field mtr/EntityTypes$LiftType.SIZE_3_2_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     389: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     392: getstatic     #201                // Field mtr/EntityTypes$LiftType.SIZE_3_2_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     395: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     398: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     403: aload         5
+     405: getstatic     #204                // Field mtr/EntityTypes$LiftType.SIZE_3_3:Lmtr/EntityTypes$LiftType;
+     408: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     411: getstatic     #204                // Field mtr/EntityTypes$LiftType.SIZE_3_3:Lmtr/EntityTypes$LiftType;
+     414: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     417: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     422: aload         5
+     424: getstatic     #207                // Field mtr/EntityTypes$LiftType.SIZE_3_3_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     427: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     430: getstatic     #207                // Field mtr/EntityTypes$LiftType.SIZE_3_3_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     433: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     436: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     441: aload         5
+     443: getstatic     #210                // Field mtr/EntityTypes$LiftType.SIZE_4_3:Lmtr/EntityTypes$LiftType;
+     446: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     449: getstatic     #210                // Field mtr/EntityTypes$LiftType.SIZE_4_3:Lmtr/EntityTypes$LiftType;
+     452: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     455: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     460: aload         5
+     462: getstatic     #213                // Field mtr/EntityTypes$LiftType.SIZE_4_3_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     465: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     468: getstatic     #213                // Field mtr/EntityTypes$LiftType.SIZE_4_3_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     471: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     474: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     479: aload         5
+     481: getstatic     #216                // Field mtr/EntityTypes$LiftType.SIZE_4_4:Lmtr/EntityTypes$LiftType;
+     484: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     487: getstatic     #216                // Field mtr/EntityTypes$LiftType.SIZE_4_4:Lmtr/EntityTypes$LiftType;
+     490: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     493: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
+     498: aload         5
+     500: getstatic     #219                // Field mtr/EntityTypes$LiftType.SIZE_4_4_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     503: getfield      #189                // Field mtr/EntityTypes$LiftType.key:Ljava/lang/String;
+     506: getstatic     #219                // Field mtr/EntityTypes$LiftType.SIZE_4_4_DOUBLE_SIDED:Lmtr/EntityTypes$LiftType;
+     509: getfield      #192                // Field mtr/EntityTypes$LiftType.registryObject:Lmtr/RegistryObject;
+     512: invokeinterface #61,  3           // InterfaceMethod java/util/function/BiConsumer.accept:(Ljava/lang/Object;Ljava/lang/Object;)V
